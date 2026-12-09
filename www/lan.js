@@ -270,3 +270,4 @@ const LanServer = (() => {
     },
   };
 })();
+window.LanServer = LanServer;   // la parte nativa (Android/iOS) chiama window.LanServer.req: una "const" globale non sta su window

@@ -170,7 +170,7 @@ async function syncModal(p, htmlIn, btn = "OK", autoMs = 2200, minMs = 0) {   //
 
 /* ================= Menu ================= */
 let setupPlayers = [{ name: "Giocatore 1", cpu: false, pawn: "random" }, { name: "Giocatore 2", cpu: true, pawn: "random" }], lobbyTimer = null;
-const MENUS = ["menuHome", "menuAvatar", "menuLocal", "menuLobbies", "menuRoom", "menuLock", "menuLan", "menuNet"];
+const MENUS = ["menuHome", "menuAvatar", "menuLocal", "menuLobbies", "menuRoom", "menuLock", "menuLan", "menuNet", "menuJoin"];
 let myAvatar = localStorage.getItem("sulcis_avatar") || "random";
 function showMenu(id) {
   MENUS.forEach((m) => ($("#" + m).hidden = m !== id)); clearInterval(lobbyTimer);
@@ -269,20 +269,45 @@ $("#start").onclick = () => {
   beginGame({ seed: 1 + Math.floor(Math.random() * 2 ** 31), mode: document.querySelector("input[name=mode]:checked").value, diff: diffSel, players: [meP, ...bots], opts: { map: mapSel === "random" && mapUnlocked() ? "random" : "normale", bonus: bonusSel } });
 };
 
+/* ----- 📶 chi si collega all'host (IP:8080): scrive il nome ed entra subito nella sua lobby ----- */
+function showJoin() {
+  document.querySelector("#setup > .namebox").style.display = "none";   // il nome si scrive qui sotto
+  $("#joinName").value = localStorage.getItem("sulcis_name") || ""; $("#joinMsg").textContent = ""; $("#joinGo").disabled = false;
+  showMenu("menuJoin"); setTimeout(() => $("#joinName").focus(), 100);
+}
+let joinTry = 0;
+async function joinHost() {
+  const nm = $("#joinName").value.trim().slice(0, 14);
+  if (!nm) { $("#joinMsg").textContent = "✏️ Scrivi il tuo nome."; $("#joinName").focus(); return; }
+  $("#myName").value = nm; localStorage.setItem("sulcis_name", nm); $("#joinGo").disabled = true;
+  const tok = ++joinTry;
+  for (;;) {
+    if (tok !== joinTry) return;
+    $("#joinMsg").textContent = "📶 Entro nella partita…";
+    let l = null; try { l = await netGet("/api/lobbies"); } catch (e) { l = null; }
+    if (tok !== joinTry) return;
+    if (Array.isArray(l)) {
+      const open = l.find((x) => x.state === "open" && x.n < x.max), playing = l.find((x) => x.state === "playing");
+      if (open) { const r = await api("/api/join", { id: open.id, pawn: myAvatar, name: nm }); if (!r.error) { $("#setup > .namebox").style.display = ""; return enterRoom(open.id); } $("#joinMsg").textContent = "⚠️ " + r.error; }
+      else if (playing) {   // partita già iniziata: se c'eri già (stesso nome) rientri al tuo posto
+        const r = await api("/api/takeover", { id: playing.id, name: nm });
+        if (!r.error) { $("#setup > .namebox").style.display = ""; Q.fast = true; Q.live = false; return enterRoom(playing.id); }
+        $("#joinMsg").textContent = "⏳ La partita è già iniziata senza di te. Aspetta la prossima…";
+      } else if (l.some((x) => x.state === "open")) $("#joinMsg").textContent = "⚠️ La lobby è piena. Riprovo…";
+      else $("#joinMsg").textContent = "⏳ L'host non ha ancora aperto la partita. Riprovo…";
+    } else $("#joinMsg").textContent = "⚠️ L'host non risponde (l'app deve restare aperta). Riprovo…";
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+}
+$("#joinGo").onclick = () => joinHost();
+$("#joinName").onkeydown = (e) => { if (e.key === "Enter") joinHost(); };
+
 /* ----- lobby ----- */
 async function refreshLobbies() {
   try {
     const l = await netGet("/api/lobbies");
     $("#lobbyList").innerHTML = l.length ? l.map((x) => `<div class="lobby"><span><b>${esc(x.name)}</b><br><small>👑 ${esc(x.host)} · ${x.n}/${x.max} · ${x.mode === "rapida" ? "⚡ Rapida" : "🎲 Normale"}${x.state === "playing" ? " · in corso" : ""}</small></span>${x.state === "playing" ? `<button data-take="${x.id}">↩ Rientra</button>` : `<button data-join="${x.id}" ${x.n >= x.max ? "disabled" : ""}>Entra</button>`}</div>`).join("") : '<p class="muted">Nessuna lobby: creane una!</p>';
     $("#lobbyList").querySelectorAll("[data-join]").forEach((b) => (b.onclick = () => joinLobby(b.dataset.join)));
-    if (Net.lan === "client" && !Net.autoJoined) {   // chi si collega all'IP dell'host entra direttamente nella sua lobby
-      const op = l.filter((x) => x.state === "open" && x.n < x.max);
-      if (op.length >= 1) {
-        Net.autoJoined = true;
-        if (!localStorage.getItem("sulcis_name")) { const nm = (prompt(`Entri nella lobby di ${op[0].host}.\nCome ti chiami?`, "") || "").trim().slice(0, 14); if (nm) { $("#myName").value = nm; localStorage.setItem("sulcis_name", nm); } }
-        joinLobby(op[0].id);
-      }
-    }
     $("#lobbyList").querySelectorAll("[data-take]").forEach((b) => (b.onclick = () => takeoverLobby(b.dataset.take)));
   } catch (e) { $("#lobbyList").innerHTML = '<p class="muted">Server non raggiungibile.</p>'; }
 }
@@ -380,7 +405,7 @@ async function leaveToMenu(msg) {
   const id = Net.lobby && Net.lobby.id; localStorage.removeItem("sulcis_lobby"); $("#btnLeave").hidden = true; Q.fast = false; Q.live = false; Net.token++; const was = Net.online; Net.online = false; Net.lobby = null;
   if (was && id) { const lv = api("/api/leave", { id }); if (Net.lan === "host") await lv; }
   const wasHost = Net.lan === "host"; stopLanHost();
-  endToMenu(); showMenu(wasHost ? "menuLan" : was ? "menuLobbies" : "menuHome"); if (msg) $("#lobbyMsg").textContent = msg;
+  endToMenu(); if (Net.lan === "client") { joinTry++; showJoin(); if (msg) { $("#joinMsg").textContent = msg; return; } } else showMenu(wasHost ? "menuLan" : was ? "menuLobbies" : "menuHome"); if (msg) $("#lobbyMsg").textContent = msg;
 }
 // (niente leave su pagehide: un ricaricamento deve poter rientrare; i disconnessi vengono tolti dal server dopo 30 s)
 
@@ -1054,7 +1079,7 @@ async function tryRejoin() {
 
 Promise.all(["data/cards.json", "data/mappa.json", "data/percorso.json", "data/azioni.json"].map((u) => fetch(u).then((r) => r.json())))
   .then(async ([d, m, p, az]) => { DATA = d; cards = d.carte; MAP = m; PERC = p; AZ = az; metaInit(); saveColl(); renderSetup(); buildSquares(); initScene(); await tryRejoin();
-    if (Net.lan === "client") { document.querySelectorAll("#createH, #createRow").forEach((e) => (e.hidden = true)); $("#myName").value = localStorage.getItem("sulcis_name") || ""; myAvatar = localStorage.getItem("sulcis_avatar") || myAvatar; showMenu("menuLobbies"); } })
+    if (Net.lan === "client") { document.querySelectorAll("#createH, #createRow").forEach((e) => (e.hidden = true)); myAvatar = localStorage.getItem("sulcis_avatar") || myAvatar; showJoin(); } })
   .catch((e) => { document.body.insertAdjacentHTML("beforeend", "<p style='position:fixed;top:70px;left:20px;z-index:20;background:#400;padding:10px'>Errore: " + e + "</p>"); console.error(e); });
 
 /* Se un errore interrompe il flusso di gioco lo mostro a schermo (così si può segnalare) invece di bloccare tutto in silenzio */
