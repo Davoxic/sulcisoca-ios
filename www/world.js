@@ -130,6 +130,7 @@ const cam = { target: new T.Vector3(), goal: new T.Vector3(), yaw: 0, pitch: 0.8
 const FOLLOW_DIST = 34, FOLLOW_PITCH = 0.42, MIN_DIST = 7, MAX_DIST = 90, PAWN_Y = LAND_H + 0.9; let lastInput = -1e9;
 
 function labelSprite(text, size = 44, bg = "rgba(25,15,8,.78)", color = "#fff", hh = 3) {
+  text = NMX(text);
   const cv = document.createElement("canvas"), ctx = cv.getContext("2d");
   ctx.font = `bold ${size}px Georgia,serif`;
   const w = Math.ceil(ctx.measureText(text).width) + (bg ? 36 : 8), h = size + (bg ? 22 : 10);

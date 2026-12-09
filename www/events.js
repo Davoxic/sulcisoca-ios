@@ -11,7 +11,7 @@ const faceTo = (obj, from, to) => (obj.rotation.y = Math.atan2(to.x - from.x, to
 /* ---------- Marilena (True Lands): lava le caselle, arriva da te e ti spinge indietro di 4 caselle ---------- */
 const alongPath = (path, f) => { const i = Math.max(0, Math.min(path.length - 2, Math.floor(f))); return path[i].clone().lerp(path[i + 1], Math.max(0, Math.min(1, f - i))); };
 async function eventAngelica(p) {
-  const g0 = gen; log(`🧹 ${p.name} becca Marilena: deve pulire il pavimento!`); toast("🧹 ARRIVA ANGELICA!");
+  const g0 = gen; log(`🧹 ${p.name} becca Marilena: deve pulire il pavimento!`); toast("🧹 ARRIVA MARILENA!");
   Music.hold(true, "angelica"); const audio = Sfx.play("sfx/lavare.mp3"); audio.then(() => { if (Music.owner === "angelica") Music.hold(false); });   // la canzone va fino in fondo, anche dopo che lei se n'è andata
   // tutti quelli nel suo raggio (4 caselle avanti e indietro) vengono spinti indietro di 4 caselle
   const V = V3, pos0 = p.pos, d = roadDir(pos0);

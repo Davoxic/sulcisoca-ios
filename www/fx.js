@@ -62,7 +62,7 @@ function makeHuman(o) {   // omino low poly parametrico (Marilena, il Rockettaro
   Object.assign(g.userData, { body, legs, arms, head }); if (o.extra) o.extra(head, body, arms, g);
   return g;
 }
-function makeAngelica() {
+function makeAngelicaM() {
   return makeHuman({ skin: 0xf0c9a8, shoe: 0xf2f2f2, shorts: 0x3b3f8a, top: 0xd6337a, sleeve: true, mouth: 0xd9406a,
     hair: (head) => { box(1.3, 0.45, 1.25, 0, 0.62, -0.02, 0xe3c35a, head); box(1.28, 0.9, 0.3, 0, 0.25, -0.55, 0xe3c35a, head); box(0.75, 0.7, 0.7, 0, 0.75, -0.75, 0xd4b04a, head); [-0.6, 0.6].forEach((x) => box(0.16, 0.6, 0.5, x, 0.25, -0.1, 0xe3c35a, head)); },   // bionda con lo chignon
     extra: (head, body, arms, g) => {
@@ -74,7 +74,7 @@ function makeAngelica() {
       g.userData.mop = mop;
     } });
 }
-function makeSimone() {   // il Rockettaro: capelli lunghi neri, bandana rossa, occhiali da sole, maglietta nera col teschio, chitarra elettrica rossa
+function makeSimoneM() {   // il Rockettaro: capelli lunghi neri, bandana rossa, occhiali da sole, maglietta nera col teschio, chitarra elettrica rossa
   const skin = 0xc68e66, skinD = 0xb07a55, hairG = 0x0d0d0d, hairD = 0x0d0d0d, hairS = 0x0d0d0d, beard = 0x1a1a1a;
   return makeHuman({ skin, shoe: 0x111111, shorts: 0x2c4a7a, top: 0x151515, mouth: 0x7a3b3b,
     hair: (head) => {
@@ -247,3 +247,53 @@ async function fxCard(id, c, t, blocked) {   // c = chi gioca, t = bersaglio
     }
   } finally { stopCam(); if (g0 === gen) camBack(); }
 }
+
+/* personaggi originali (sbloccati col codice nel lucchetto della home) */
+function makeAngelicaU() {
+  return makeHuman({ skin: 0xc99a76, shoe: 0x141414, shorts: 0x141414, top: 0x1fa24a, sleeve: true, mouth: 0xc0504d,
+    hair: (head) => { box(1.3, 0.5, 1.25, 0, 0.62, -0.02, 0x20130e, head); box(1.25, 1.4, 0.35, 0, 0.05, -0.55, 0x20130e, head); box(1.0, 2.8, 0.3, 0, -1.6, -0.55, 0x20130e, head); box(0.18, 0.7, 0.2, 0.62, 0.3, 0.0, 0x20130e, head); },
+    extra: (head, body, arms, g) => {
+      [-0.62, 0.62].forEach((x) => box(0.1, 0.3, 0.1, x, -0.2, 0.1, 0xd4af37, head));                        // orecchini
+      const snot = box(0.09, 0.4, 0.07, 0.1, -0.24, 0.57, 0xd2edf7, head); snot.name = "snot";   // moccio: un filo chiaro sotto il naso
+      const mop = new T.Group(); mop.position.set(0.1, -1.3, 0.2); arms[1].add(mop); arms[1].rotation.x = -0.9;
+      box(0.14, 6.2, 0.14, 0, 0, 0, 0x8a6a3a, mop); const mh = box(1.6, 0.55, 1.1, 0, -3.2, 0, 0x9aa3ad, mop); mh.name = "mophead"; mop.name = "mop";
+      g.userData.mop = mop;
+    } });
+}
+function makeSimoneU() {   // Simone Spada: ancora giovane, capelli corti castano-grigi, barba corta scura, sopracciglia dritte, polo blu navy
+  const skin = 0xe2b496, skinD = 0xd2a083, hairG = 0x7a746c, hairD = 0x4a443d, hairS = 0xa29d95, beard = 0x6b5848;
+  return makeHuman({ skin, shoe: 0x3a2b20, shorts: 0x6b4a32, top: 0x2b3d63, mouth: 0x9a5f50,
+    hair: (head) => {
+      box(1.14, 0.28, 0.9, 0, 0.65, -0.1, hairG, head); box(0.7, 0.07, 0.6, 0, 0.8, -0.08, hairD, head);                                    // sopra
+      [-1, 1].forEach((sd) => { box(0.12, 0.5, 0.75, sd * 0.58, 0.3, -0.1, hairS, head); box(0.1, 0.28, 0.5, sd * 0.58, -0.05, -0.15, hairG, head); });   // tempie leggermente grigie
+      box(1.1, 0.9, 0.15, 0, 0.1, -0.58, hairG, head);
+    },
+    extra: (head, body, arms, g) => {
+      const V = V3;
+      const bl = box(0.36, 0.07, 0.07, -0.26, 0.3, 0.545, 0x3f3830, head); bl.rotation.z = 0.05; const br = box(0.36, 0.07, 0.07, 0.26, 0.3, 0.545, 0x3f3830, head); br.rotation.z = -0.05;   // sopracciglia
+      [-0.26, 0.26].forEach((x) => box(0.28, 0.06, 0.05, x, 0.2, 0.55, skinD, head));                                                          // palpebre
+      box(0.2, 0.5, 0.2, 0, -0.02, 0.6, skin, head); box(0.32, 0.18, 0.24, 0, -0.22, 0.64, skinD, head); [-0.08, 0.08].forEach((x) => box(0.06, 0.04, 0.05, x, -0.31, 0.72, 0x7a4a3a, head));    // naso
+      [-1, 1].forEach((sd) => { box(0.12, 0.38, 0.22, sd * 0.62, 0.0, 0.0, skinD, head); box(0.1, 0.4, 0.5, sd * 0.57, -0.1, 0.08, beard, head); });                                          // orecchie e basette corte
+      box(1.12, 0.36, 0.96, 0, -0.42, 0.0, beard, head); box(0.8, 0.22, 0.1, 0, -0.52, 0.55, beard, head); box(0.5, 0.1, 0.1, 0, -0.29, 0.57, beard, head); box(0.28, 0.06, 0.06, 0, -0.39, 0.62, 0x9a5f50, head);   // barba corta, baffi, labbra
+      [[0.25, -0.58, 0.6], [-0.3, -0.5, 0.6]].forEach(([x, y, z]) => box(0.08, 0.14, 0.05, x, y, z, 0xa39b8f, head));                              // un paio di peli grigi
+      box(1.0, 0.12, 0.7, 0, 4.82, 0.12, 0x24345a, body); box(0.22, 0.8, 0.05, 0, 4.3, 0.48, 0x24345a, body); [4.55, 4.2].forEach((y) => box(0.07, 0.07, 0.04, 0, y, 0.51, 0xffffff, body)); // colletto e bottoni
+      const G = V(0.1, 3.3, 0.62), gt = new T.Group(); gt.position.copy(G); body.add(gt); gt.rotation.z = 0.35;                                                                         // chitarra bianca
+      box(2.2, 1.7, 0.35, -0.6, 0, 0, 0xf6f6f6, gt); box(0.5, 0.3, 0.37, -0.9, 0.2, 0.02, 0xcfcfcf, gt); box(3.6, 0.28, 0.25, 2.3, 0.15, 0, 0x4a2c1a, gt); box(0.7, 0.4, 0.22, 4.4, 0.15, 0, 0xf6f6f6, gt);
+      [0.5, 1.2, 1.9, 2.6, 3.3].forEach((x) => box(0.04, 0.3, 0.27, x, 0.15, 0.0, 0xc9c9c9, gt));
+      box(0.12, 4.5, 0.06, 0, 1.6, 0.35, 0x15110f, body).rotation.z = -0.5; g.userData.guitar = gt;
+      const skinM = LM({ color: skin }), mk = () => { const m = new T.Mesh(new T.BoxGeometry(0.4, 1, 0.4), skinM); m.visible = false; body.add(m); return m; };
+      const limbL = mk(), limbR = mk(), handL = box(0.5, 0.5, 0.45, 0, 0, 0, skin, body), handR = box(0.5, 0.5, 0.45, 0, 0, 0, skin, body), fingers = [0, 1, 2].map(() => box(0.12, 0.12, 0.32, 0, 0, 0, skin, body));
+      const all = [limbL, limbR, handL, handR, ...fingers]; all.forEach((m) => (m.visible = false));
+      g.userData.pose = (t, on) => {
+        arms.forEach((a) => (a.visible = !on)); all.forEach((m) => (m.visible = on)); if (!on) return;
+        const c = Math.cos(0.35), s = Math.sin(0.35), toBody = (x, y, z) => V(G.x + x * c - y * s, G.y + x * s + y * c, G.z + z);
+        const hl = toBody(2.5 + Math.sin(t * 2.6) * 1.1, 0.1, 0.32), hr = toBody(-0.5, -0.2 + Math.sin(t * 20) * 0.35, 0.3);
+        handL.position.copy(hl); handR.position.copy(hr);
+        [[limbL, V(1.0, 4.3, 0), hl], [limbR, V(-1.0, 4.3, 0), hr]].forEach(([m, a2, b]) => { const dd = b.clone().sub(a2), L = dd.length(); m.position.copy(a2).addScaledVector(dd, 0.5); m.scale.set(1, L, 1); m.quaternion.setFromUnitVectors(V(0, 1, 0), dd.normalize()); });
+        fingers.forEach((fg, i) => fg.position.copy(hl).add(V(0.22 + i * 0.2, 0.12 * Math.sin(t * 9 + i * 1.7), 0.28)));
+      };
+      arms[0].rotation.z = 0.3; arms[1].rotation.x = -1.2;
+    } });
+}
+function makeAngelica() { return UNLOCK ? makeAngelicaU() : makeAngelicaM(); }
+function makeSimone() { return UNLOCK ? makeSimoneU() : makeSimoneM(); }

@@ -361,7 +361,7 @@ function makeShopBld(name, wall, accent, oven) {   // negozietto con insegna (pi
 
 /* ---------- il Rockettaro ti insegue fino a casa e poi sparisce con un tuono ---------- */
 async function simoneChase(p, sim, home) {
-  const g0 = gen, LOST_MS = 14000, t0 = performance.now(); Music.hold(true); const song = Sfx.play("sfx/simone-lost.mp3");
+  const g0 = gen, LOST_MS = 14000, t0 = performance.now(); Music.hold(true); const song = Sfx.play(UNLOCK ? "sfx/simone-lost.mp3" : "sfx/simone-song.mp3");
   const from = p.pos, step = home < from ? -1 : 1, n = Math.max(1, Math.abs(from - home)), per = Math.max(260, Math.min(1100, (LOST_MS - 2600) / n));
   toast("😡 Il Rockettaro ti insegue fino a casa!");
   for (let k = from + step; step < 0 ? k >= home : k <= home; k += step) {

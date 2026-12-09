@@ -31,9 +31,38 @@
   <label class="namebox">Il tuo nome <input id="myName" type="text" maxlength="14" placeholder="Giocatore"></label>
 
   <div id="menuHome">
+    <button id="btnLock" class="lockbtn" title="Impostazioni">🔒</button>
     <p>Da Maladroxia a Gonnesa: 162 caselle, 4 zone, carte, soldi, ospedali e cani poco raccomandabili.</p>
-    <div class="col"><button id="goOnline" class="primary">▶ Gioca contro i bot</button></div>
-    <p class="muted" style="font-size:.8em">Tutto offline, sul tuo dispositivo. 🎮 Controller supportato.</p>
+    <div class="col">
+      <button id="goOnline" class="primary">👤 Giocatore singolo <small>(offline, contro i bot)</small></button>
+      <button id="goLan">📶 Multigiocatore <small>(locale: telefoni sullo stesso Wi-Fi)</small></button>
+      <button id="goNet">🌐 Multigiocatore <small>(online: server SulcisOca del PC)</small></button>
+    </div>
+    <p class="muted" style="font-size:.8em">🎮 Controller supportato.</p>
+  </div>
+
+  <div id="menuLock" hidden>
+    <h3>🔒 Impostazioni</h3>
+    <label class="namebox">Codice <input id="lockCode" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="scrivi un codice"></label>
+    <div class="row"><button id="lockOk" class="primary">✔ Conferma</button><button class="back" data-back>← Indietro</button></div>
+    <p id="lockMsg" class="muted"></p>
+  </div>
+
+  <div id="menuLan" hidden>
+    <h3>📶 Multigiocatore locale</h3>
+    <p class="muted" style="font-size:.8em">Tutti i dispositivi devono essere collegati allo stesso Wi-Fi (o all'hotspot di chi ospita).</p>
+    <div class="col"><button id="lanHost" class="primary">🏠 Ospita una partita <small>(questo telefono fa da server)</small></button><button id="lanScan">🔍 Cerca partite sulla rete</button></div>
+    <div id="lanFound"></div>
+    <label class="namebox">Indirizzo dell'host <input id="lanAddr" type="text" placeholder="192.168.1.23" inputmode="decimal"></label>
+    <div class="row"><button id="lanGo">Entra</button><button class="back" data-back>← Indietro</button></div>
+    <p id="lanMsg" class="muted"></p>
+  </div>
+
+  <div id="menuNet" hidden>
+    <h3>🌐 Multigiocatore online</h3>
+    <label class="namebox">Server <input id="netAddr" type="text" placeholder="192.168.1.79:15080"></label>
+    <div class="row"><button id="netGo" class="primary">Connetti</button><button class="back" data-back>← Indietro</button></div>
+    <p class="muted" style="font-size:.75em">Entri nelle partite del sito SulcisOca sul PC (stesse lobby del browser). Il server deve essere acceso e raggiungibile. Per tornare indietro usa «📴 Offline».</p>
   </div>
 
   <div id="menuAvatar" hidden>
@@ -57,8 +86,8 @@
   <div id="menuLobbies" hidden>
     <h3>Lobby disponibili</h3>
     <div id="lobbyList"><p class="muted">Nessuna lobby: creane una!</p></div>
-    <h3>Crea una lobby</h3>
-    <div class="row">
+    <h3 id="createH">Crea una lobby</h3>
+    <div class="row" id="createRow">
       <input id="newLobbyName" type="text" maxlength="24" placeholder="Nome lobby">
       <select id="newLobbyMode"><option value="normale">🎲 Normale</option><option value="rapida">⚡ Rapida</option></select>
       <button id="createLobby" class="primary">Crea</button>
@@ -75,6 +104,7 @@
       <button id="roomAddCpu">+ CPU</button>
       <button id="roomStart" class="primary">▶ Inizia</button>
     </div>
+    <p id="lanInfo" hidden></p>
     <div class="row"><button id="roomReady">✔ Pronto</button><button id="roomLeave" class="back">Esci dalla lobby</button></div>
     <p id="roomMsg" class="muted"></p>
   </div>
@@ -111,12 +141,14 @@
 <div id="zoneBanner" hidden><div class="zn"></div><div class="zd"></div></div>
 <div id="modal" class="modal" hidden><div class="modal-inner" id="modalInner"></div></div>
 
+<script src="unlock.js"></script>
 <script src="vendor/three.min.js"></script>
 <script src="audio.js"></script>
 <script src="world.js"></script>
 <script src="fx.js"></script>
 <script src="events.js"></script>
 <script src="extra.js"></script>
+<script src="lan.js"></script>
 <script src="rules.js"></script>
 <script src="pad.js"></script>
 </body>

@@ -5,13 +5,18 @@
    (casualità condivisa) e ogni decisione umana passa da ask()/submit(). */
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const Net = { online: false, lobby: null, since: 0, token: 0, cid: (() => { let c = sessionStorage.getItem("cid"); if (!c) { c = Math.random().toString(36).slice(2, 10); sessionStorage.setItem("cid", c); } return c; })() };
+const Net = { online: false, lan: location.protocol === "http:" && /[?&]lan=1/.test(location.search) ? "client" : null, lobby: null, since: 0, token: 0, cid: (() => { let c = sessionStorage.getItem("cid"); if (!c) { c = Math.random().toString(36).slice(2, 10); sessionStorage.setItem("cid", c); } return c; })() };
 let gen = 0;                                   // cambia a ogni partita: i vecchi flussi si fermano
 const gsleep = (ms) => { const g = gen; return new Promise((res) => setTimeout(() => { if (g === gen) res(); }, Q.fast ? 0 : ms)); };
 async function api(path, body) {
-  if (!Net.online) return {};   // versione mobile: nessun server
+  if (!Net.online && !Net.lan) return {};   // giocatore singolo: nessun server
+  if (Net.lan === "host") return JSON.parse(JSON.stringify((await LanServer.handle("POST", path, null, JSON.parse(JSON.stringify({ cid: Net.cid, ...body })))).body));   // l'host parla col suo server direttamente
   try { const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cid: Net.cid, ...body }) }); return await r.json(); }
   catch (e) { return { error: "Server non raggiungibile" }; }
+}
+async function netGet(path, query) {   // GET verso il server (o, per l'host LAN, direttamente al server interno)
+  if (Net.lan === "host") return JSON.parse(JSON.stringify((await LanServer.handle("GET", path, query || {})).body));
+  return await (await fetch(path + (query ? "?" + new URLSearchParams(query) : ""))).json();
 }
 const myName = () => $("#myName").value.trim() || "Giocatore";
 $("#myName").value = localStorage.getItem("sulcis_name") || "";
@@ -165,7 +170,7 @@ async function syncModal(p, htmlIn, btn = "OK", autoMs = 2200, minMs = 0) {   //
 
 /* ================= Menu ================= */
 let setupPlayers = [{ name: "Giocatore 1", cpu: false, pawn: "random" }, { name: "Giocatore 2", cpu: true, pawn: "random" }], lobbyTimer = null;
-const MENUS = ["menuHome", "menuAvatar", "menuLocal", "menuLobbies", "menuRoom"];
+const MENUS = ["menuHome", "menuAvatar", "menuLocal", "menuLobbies", "menuRoom", "menuLock", "menuLan", "menuNet"];
 let myAvatar = localStorage.getItem("sulcis_avatar") || "random";
 function showMenu(id) {
   MENUS.forEach((m) => ($("#" + m).hidden = m !== id)); clearInterval(lobbyTimer);
@@ -173,8 +178,53 @@ function showMenu(id) {
   if (id === "menuAvatar") renderAvatars();
   if (id === "menuLobbies") { refreshLobbies(); lobbyTimer = setInterval(refreshLobbies, 2000); }
 }
-document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => showMenu("menuHome")));
+const appHome = () => sessionStorage.getItem("sulcis_home");
+document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => { if (Net.lan === "client" && appHome()) location.href = appHome(); else showMenu("menuHome"); }));
+/* ----- 🔒 impostazioni: codice segreto ----- */
+$("#btnLock").onclick = () => { $("#lockCode").value = ""; $("#lockMsg").textContent = UNLOCK ? "🔓 Sbloccato: in gioco ci sono Angelica e Simone Spada. (scrivi «lock» per tornare a Marilena e il Rockettaro)" : ""; showMenu("menuLock"); setTimeout(() => $("#lockCode").focus(), 50); };
+$("#lockOk").onclick = () => {
+  const c = $("#lockCode").value.trim().toLowerCase();
+  if (c === "unlock" || c === "lock") { localStorage.setItem("sulcis_unlock", c === "unlock" ? "1" : "0"); $("#lockMsg").textContent = c === "unlock" ? "🔓 Sbloccato! Ricarico…" : "🔒 Bloccato. Ricarico…"; setTimeout(() => location.reload(), 700); }
+  else { $("#lockMsg").textContent = "❌ Codice sbagliato."; $("#lockCode").select(); }
+};
+$("#lockCode").onkeydown = (e) => { if (e.key === "Enter") $("#lockOk").onclick(); };
+/* ----- 📶 multigiocatore locale ----- */
+$("#goLan").onclick = () => { $("#lanMsg").textContent = Native.ok ? "" : "Il multigiocatore locale funziona solo nell'app (Android / iOS)."; showMenu("menuLan"); };
+$("#lanAddr").value = localStorage.getItem("sulcis_lanaddr") || "";
+function lanJoin(ip) {
+  ip = String(ip || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, ""); if (!ip) { $("#lanMsg").textContent = "Scrivi l'indirizzo dell'host (lo vede sul suo schermo)."; return; }
+  localStorage.setItem("sulcis_lanaddr", ip);
+  const host = ip.includes(":") ? ip : ip + ":" + LAN_PORT, h = new URLSearchParams({ n: myName(), av: myAvatar, u: UNLOCK ? "1" : "0", home: location.href.split("#")[0] });
+  toast("📶 Mi collego a " + host + "…"); location.href = "http://" + host + "/index.html?lan=1#" + h;
+}
+$("#lanGo").onclick = () => lanJoin($("#lanAddr").value);
+$("#lanScan").onclick = async () => {
+  if (!Native.ok) return; const box = $("#lanFound"); box.innerHTML = '<p class="muted">🔍 Cerco partite sulla rete… (qualche secondo)</p>';
+  const r = await Native.call("scan", { port: LAN_PORT }), hs = (r && r.hosts) || [];
+  box.innerHTML = hs.length ? hs.map((x) => `<div class="lobby"><span><b>${esc(x.name || "Partita")}</b><br><small>${esc(x.ip)} · ${x.n}/${x.max}${x.state === "playing" ? " · in corso" : ""}</small></span><button data-ip="${esc(x.ip)}" class="primary">Entra</button></div>`).join("") : `<p class="muted">${r && r.error ? esc(r.error) : "Nessuna partita trovata. Controlla che l'host abbia premuto «Ospita» e che siate sullo stesso Wi-Fi, oppure scrivi l'indirizzo a mano."}</p>`;
+  box.querySelectorAll("[data-ip]").forEach((b) => (b.onclick = () => lanJoin(b.dataset.ip)));
+};
+$("#lanHost").onclick = async () => {
+  if (!Native.ok) return; $("#lanMsg").textContent = "Avvio il server…";
+  const r = await Native.call("lanStart", { port: LAN_PORT });
+  if (!r || r.error) { $("#lanMsg").textContent = "Non riesco ad avviare il server: " + ((r && r.error) || "?"); return; }
+  Net.lan = "host"; Net.lanIp = r.ip || "?"; LanServer.start();
+  const c = await api("/api/create", { pawn: myAvatar, name: myName(), lname: myName() + " (LAN)", mode: "normale" });
+  if (c.error) { $("#lanMsg").textContent = c.error; stopLanHost(); return; }
+  $("#lanMsg").textContent = ""; enterRoom(c.id);
+};
+function stopLanHost() { if (Net.lan !== "host") return; LanServer.stop(); Native.send("lanStop"); Net.lan = null; }
 $("#goOnline").onclick = () => { renderSetup(); showMenu("menuLocal"); };
+// partite online: si apre il gioco servito dal server SulcisOca (stessa rete). L'app Android aggiunge controller e pulsante per tornare offline.
+$("#netAddr").value = localStorage.getItem("sulcis_server") || "192.168.1.79:15080";
+$("#goNet").onclick = () => showMenu("menuNet");
+$("#netGo").onclick = () => {
+  let a = $("#netAddr").value.trim().replace(/\/+$/, ""); if (!a) return;
+  if (!/^https?:\/\//.test(a)) a = "http://" + a;
+  localStorage.setItem("sulcis_server", a.replace(/^https?:\/\//, ""));
+  toast("🌐 Mi collego a " + a + "…"); location.href = a + "/";
+};
+if (location.hash === "#neterr") { history.replaceState(null, "", location.pathname); setTimeout(() => alert("Server non raggiungibile.\nControlla l'indirizzo e che il server SulcisOca sia acceso sulla stessa rete Wi-Fi."), 300); }
 $("#avatarOk").onclick = () => showMenu("menuLobbies");
 function renderAvatars() {
   $("#avatarGrid").innerHTML = [{ id: "random", emoji: "🎲", nome: "Casuale" }, ...PAWNS].map((w) => `<button data-av="${w.id}" class="${myAvatar === w.id ? "sel" : ""}"><b>${w.emoji}</b>${w.nome}</button>`).join("");
@@ -205,9 +255,10 @@ $("#start").onclick = () => {
 /* ----- lobby ----- */
 async function refreshLobbies() {
   try {
-    const l = await (await fetch("/api/lobbies")).json();
+    const l = await netGet("/api/lobbies");
     $("#lobbyList").innerHTML = l.length ? l.map((x) => `<div class="lobby"><span><b>${esc(x.name)}</b><br><small>👑 ${esc(x.host)} · ${x.n}/${x.max} · ${x.mode === "rapida" ? "⚡ Rapida" : "🎲 Normale"}${x.state === "playing" ? " · in corso" : ""}</small></span>${x.state === "playing" ? `<button data-take="${x.id}">↩ Rientra</button>` : `<button data-join="${x.id}" ${x.n >= x.max ? "disabled" : ""}>Entra</button>`}</div>`).join("") : '<p class="muted">Nessuna lobby: creane una!</p>';
     $("#lobbyList").querySelectorAll("[data-join]").forEach((b) => (b.onclick = () => joinLobby(b.dataset.join)));
+    if (Net.lan === "client" && !Net.autoJoined) { const op = l.filter((x) => x.state === "open" && x.n < x.max); if (op.length === 1) { Net.autoJoined = true; joinLobby(op[0].id); } }
     $("#lobbyList").querySelectorAll("[data-take]").forEach((b) => (b.onclick = () => takeoverLobby(b.dataset.take)));
   } catch (e) { $("#lobbyList").innerHTML = '<p class="muted">Server non raggiungibile.</p>'; }
 }
@@ -226,7 +277,7 @@ function enterRoom(id) { localStorage.setItem("sulcis_lobby", id); $("#btnLeave"
 async function pollLoop(tok) {
   while (Net.online && Net.token === tok && Net.lobby) {
     try {
-      const d = await (await fetch(`/api/poll?id=${Net.lobby.id}&since=${Net.since}&cid=${Net.cid}`)).json();
+      const d = await netGet("/api/poll", { id: Net.lobby.id, since: Net.since, cid: Net.cid });
       if (Net.token !== tok) return;
       if (d.closed) { await leaveToMenu("La lobby è stata chiusa."); return; }
       if (d.now && d.events.length) { const o = d.now - Date.now() / 1000; Net.off = Net.off === undefined ? o : Math.min(Net.off, o); }   // scarto tra orologio server e locale (il minimo = il più preciso)
@@ -278,7 +329,8 @@ function handleEvent(ev) {
 }
 function renderRoom() {
   const L = Net.lobby, mi = L.players.find((p) => p.cid === Net.cid), host = L.host === Net.cid;
-  $("#roomTitle").textContent = `🌐 ${L.name} · codice ${L.id} · ${L.mode === "rapida" ? "⚡ Rapida" : "🎲 Normale"}`;
+  $("#lanInfo").hidden = Net.lan !== "host"; if (Net.lan === "host") $("#lanInfo").innerHTML = `📶 Gli altri telefoni (stesso Wi-Fi) vanno su <b>📶 Multigiocatore → Cerca partite</b><br>oppure scrivono l'indirizzo: <span id="lanIp">${esc(Net.lanIp)}</span><br><small>Tieni l'app aperta: se la chiudi la partita finisce per tutti.</small>`;
+  $("#roomTitle").textContent = `${Net.lan ? "📶" : "🌐"} ${L.name} · codice ${L.id} · ${L.mode === "rapida" ? "⚡ Rapida" : "🎲 Normale"}`;
   $("#roomPlayers").innerHTML = L.players.map((p, i) => {
     const own = p.cid === Net.cid, takenBy = (w) => L.players.some((q, k) => k !== i && q.pawn === w);
     const pawn = own ? `<select data-pawn>${`<option value="random">🎲 Casuale</option>` + PAWNS.map((w) => `<option value="${w.id}" ${p.pawn === w.id ? "selected" : ""} ${takenBy(w.id) ? "disabled" : ""}>${w.emoji} ${w.nome}</option>`).join("")}</select>` : `<span>${p.pawn === "random" ? "🎲" : PAWNS.find((w) => w.id === p.pawn)?.emoji || ""}</span>`;
@@ -299,8 +351,9 @@ $("#roomStart").onclick = async () => { const r = await api("/api/start", { id: 
 $("#roomLeave").onclick = () => leaveToMenu();
 async function leaveToMenu(msg) {
   const id = Net.lobby && Net.lobby.id; localStorage.removeItem("sulcis_lobby"); $("#btnLeave").hidden = true; Q.fast = false; Q.live = false; Net.token++; const was = Net.online; Net.online = false; Net.lobby = null;
-  if (was && id) api("/api/leave", { id });
-  endToMenu(); showMenu(was ? "menuLobbies" : "menuHome"); if (msg) $("#lobbyMsg").textContent = msg;
+  if (was && id) { const lv = api("/api/leave", { id }); if (Net.lan === "host") await lv; }
+  const wasHost = Net.lan === "host"; stopLanHost();
+  endToMenu(); showMenu(wasHost ? "menuLan" : was ? "menuLobbies" : "menuHome"); if (msg) $("#lobbyMsg").textContent = msg;
 }
 // (niente leave su pagehide: un ricaricamento deve poter rientrare; i disconnessi vengono tolti dal server dopo 30 s)
 
@@ -961,7 +1014,8 @@ async function tryRejoin() {
 }
 
 Promise.all(["data/cards.json", "data/mappa.json", "data/percorso.json", "data/azioni.json"].map((u) => fetch(u).then((r) => r.json())))
-  .then(async ([d, m, p, az]) => { DATA = d; cards = d.carte; MAP = m; PERC = p; AZ = az; saveColl(); renderSetup(); buildSquares(); initScene(); await tryRejoin(); })
+  .then(async ([d, m, p, az]) => { DATA = d; cards = d.carte; MAP = m; PERC = p; AZ = az; saveColl(); renderSetup(); buildSquares(); initScene(); await tryRejoin();
+    if (Net.lan === "client") { document.querySelectorAll("#createH, #createRow").forEach((e) => (e.hidden = true)); $("#myName").value = localStorage.getItem("sulcis_name") || ""; myAvatar = localStorage.getItem("sulcis_avatar") || myAvatar; showMenu("menuLobbies"); } })
   .catch((e) => { document.body.insertAdjacentHTML("beforeend", "<p style='position:fixed;top:70px;left:20px;z-index:20;background:#400;padding:10px'>Errore: " + e + "</p>"); console.error(e); });
 
 /* Se un errore interrompe il flusso di gioco lo mostro a schermo (così si può segnalare) invece di bloccare tutto in silenzio */

@@ -270,3 +270,8 @@ body.storm::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:
 .botsel{display:inline-flex;gap:6px;margin-left:8px}.botsel button{min-width:42px}
 /* controller: elemento selezionato */
 .padfocus{outline:4px solid #ffe27a !important;outline-offset:2px;box-shadow:0 0 18px #ffe27aaa !important}
+/* lucchetto impostazioni + multigiocatore locale */
+#menuHome{position:relative}
+.lockbtn{position:absolute;top:-6px;right:0;padding:4px 8px;font-size:1.1rem;background:transparent;border:1px solid var(--line);border-radius:8px}
+#lanFound .lobby{margin:4px 0}
+#lanIp{font-size:1.3em;font-weight:bold;color:#ffd54a;user-select:all}

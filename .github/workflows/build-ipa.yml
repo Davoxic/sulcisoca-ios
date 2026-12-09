@@ -40,4 +40,4 @@ jobs:
           files: SulcisOca-unsigned.ipa
           body: |
             **SulcisOca-unsigned.ipa**: IPA non firmata. Va firmata/installata con AltStore, SideStore, Sideloadly o simili.
-            Il gioco funziona tutto offline, senza server.
+            Giocatore singolo offline, multigiocatore locale (stesso Wi-Fi, un telefono ospita) e online (server SulcisOca del PC).
