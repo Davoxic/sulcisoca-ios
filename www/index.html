@@ -31,7 +31,7 @@
   <label class="namebox">Il tuo nome <input id="myName" type="text" maxlength="14" placeholder="Giocatore"></label>
 
   <div id="menuHome">
-    <button id="btnLock" class="lockbtn" title="Impostazioni">🔒</button>
+    <button id="btnLock" class="lockbtn" title="Impostazioni">🔒</button><button id="btnAch" class="lockbtn achbtn" title="Achievement">🏅</button>
     <p>Da Maladroxia a Gonnesa: 162 caselle, 4 zone, carte, soldi, ospedali e cani poco raccomandabili.</p>
     <div class="col">
       <button id="goOnline" class="primary">👤 Giocatore singolo <small>(offline, contro i bot)</small></button>
@@ -39,6 +39,7 @@
       <button id="goNet">🌐 Multigiocatore <small>(online: server SulcisOca del PC)</small></button>
     </div>
     <p class="muted" style="font-size:.8em">🎮 Controller supportato.</p>
+    <p id="appVer" class="muted" style="font-size:.7em;opacity:.7;text-align:center;margin:4px 0 0"></p>
   </div>
 
   <div id="menuLock" hidden>
@@ -105,6 +106,7 @@
       <button id="roomAddCpu">+ CPU</button>
       <button id="roomStart" class="primary">▶ Inizia</button>
     </div>
+    <div id="roomOpts" hidden></div>
     <p id="lanInfo" hidden></p>
     <div class="row"><button id="roomReady">✔ Pronto</button><button id="roomLeave" class="back">Esci dalla lobby</button></div>
     <p id="roomMsg" class="muted"></p>
@@ -151,6 +153,7 @@
 <script src="extra.js"></script>
 <script src="lan.js"></script>
 <script src="rules.js"></script>
+<script src="meta.js"></script>
 <script src="pad.js"></script>
 </body>
 </html>

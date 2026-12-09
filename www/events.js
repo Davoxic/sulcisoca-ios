@@ -11,7 +11,7 @@ const faceTo = (obj, from, to) => (obj.rotation.y = Math.atan2(to.x - from.x, to
 /* ---------- Marilena (True Lands): lava le caselle, arriva da te e ti spinge indietro di 4 caselle ---------- */
 const alongPath = (path, f) => { const i = Math.max(0, Math.min(path.length - 2, Math.floor(f))); return path[i].clone().lerp(path[i + 1], Math.max(0, Math.min(1, f - i))); };
 async function eventAngelica(p) {
-  const g0 = gen; log(`🧹 ${p.name} becca Marilena: deve pulire il pavimento!`); toast("🧹 ARRIVA MARILENA!");
+  const g0 = gen; ach(p, "spazzato"); log(`🧹 ${p.name} becca Marilena: deve pulire il pavimento!`); toast("🧹 ARRIVA MARILENA!");
   Music.hold(true, "angelica"); const audio = Sfx.play("sfx/lavare.mp3"); audio.then(() => { if (Music.owner === "angelica") Music.hold(false); });   // la canzone va fino in fondo, anche dopo che lei se n'è andata
   // tutti quelli nel suo raggio (4 caselle avanti e indietro) vengono spinti indietro di 4 caselle
   const V = V3, pos0 = p.pos, d = roadDir(pos0);
@@ -233,11 +233,11 @@ async function eventSimone(p) {
     }
     sim.userData.pose(0, false);
     if (g0 !== gen) return; placePawns(); scene.remove(sim); camBack(); Music.hold(false);
-    log(`🤘 ${p.name} ha applaudito il Rockettaro: avanza di 5 caselle!`); toast("🤘 Avanti di 5 caselle!");
+    ach(p, "rock"); log(`🤘 ${p.name} ha applaudito il Rockettaro: avanza di 5 caselle!`); toast("🤘 Avanti di 5 caselle!");
     return moveBy(p, 5);
   }
   // 4) rifiuto o niente coraggio: «vai a casa» → casella della casa e un turno saltato
-  Sfx.horn(); toast("😡 «Vai a casa!»"); log(`😡 Il Rockettaro manda ${p.name} a casa (casella ${HOME}) e gli fa saltare un turno.`);
+  ach(p, "casa"); Sfx.horn(); toast("😡 «Vai a casa!»"); log(`😡 Il Rockettaro manda ${p.name} a casa (casella ${HOME}) e gli fa saltare un turno.`);
   await tween(900, (t) => (sim.position.x += Math.sin(t * 80) * 0.15));
   p.skip = Math.max(p.skip, 1); p.dir = 1; await simoneChase(p, sim, HOME); if (g0 !== gen) return; p.zone = SQ[p.pos].zone; redraw();
   camBack();
@@ -255,11 +255,11 @@ async function boatTrip(p, from, to) {
   scene.remove(boat); p.animating = false; placePawns(); if (g0 === gen) camBack();
 }
 async function eventCarloforte(p, entry) {   // arrivi al porto (casella 1 di 3); poi si va avanti e indietro finché non esci sul porto
-  log(`⛵ ${p.name} prende la barca per Carloforte!`); toast("⛵ Traghetto per Carloforte!"); p.carl = entry; p.dir = 1; p.cdir = 1;
+  ach(p, "mare"); log(`⛵ ${p.name} prende la barca per Carloforte!`); toast("⛵ Traghetto per Carloforte!"); p.carl = entry; p.dir = 1; p.cdir = 1;
   p.pos = CARL0; await boatTrip(p, SQ[entry], SQ[CARL0]); redraw(); toast("⚓ Sei arrivato al porto di Carloforte");
 }
 async function eventBar(p) {   // bar genovese: caffè da 10€
-  const had = p.money; p.money = Math.max(0, p.money - 10); Sfx.coin(); log(`☕ ${p.name} paga un caffè 10€ nel bar genovese${had ? ` (perde ${had}€)` : ""}.`); redraw();
+  ach(p, "caffe"); const had = p.money; p.money = Math.max(0, p.money - 10); Sfx.coin(); log(`☕ ${p.name} paga un caffè 10€ nel bar genovese${had ? ` (perde ${had}€)` : ""}.`); redraw();
   await syncModal(p, `<h2>☕ Bar genovese</h2><p class="help">Sei a Carloforte, in un bar genovese: ti fanno pagare <b>10€ un caffè</b>.<br>${had ? `Ti restano ${p.money}€.` : "Per fortuna non avevi un euro."}</p>`, "Che furto", 3000);
 }
 async function carloforteMove(p, steps) {   // Carloforte: 4 caselle (porto, porto, Paolo Vallebona, bar genovese): si rimbalza finché non finisci sul porto

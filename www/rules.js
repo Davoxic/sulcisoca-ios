@@ -43,7 +43,7 @@ const KIND_OK = { turn: ["roll", "card"], ack: ["ack"], choice: ["choice"] };
 /* ---- Stato ufficiale: il server decide il turno. A fine turno un client invia lo stato, il server lo rende ufficiale
    e lo manda a tutti: chi si era sfasato viene riallineato a ogni turno. ---- */
 let turnNo = 0, initState = null, admN = -1;   // admN: ultimo comando admin applicato (numero evento del server)
-const PSTATE = ["pos", "hp", "money", "counter", "skip", "dir", "back", "carl", "cdir", "finished", "lastRoll", "lowStreak", "extraRoll", "bonusMove", "autoCount", "zone", "forceRoll", "forceEvent", "gun", "pizzo", "coke", "dmax", "beer", "chips", "spider", "negroni", "wind", "sameStreak", "simoneDone", "bike"];
+const PSTATE = ["pos", "hp", "money", "counter", "skip", "dir", "back", "carl", "cdir", "finished", "lastRoll", "lowStreak", "extraRoll", "bonusMove", "autoCount", "zone", "forceRoll", "forceEvent", "gun", "pizzo", "coke", "dmax", "beer", "chips", "spider", "negroni", "wind", "sameStreak", "simoneDone", "bike", "deaths", "glass"];
 let walls = [], firstDeath = false, angCool = 0;   // angCool: tiri che mancano prima che Marilena possa ricomparire
    // muri di Bacu Abis: { pos, owner, left }
 function exportState() {
@@ -181,6 +181,7 @@ function showMenu(id) {
 const appHome = () => sessionStorage.getItem("sulcis_home");
 document.querySelectorAll("[data-back]").forEach((b) => (b.onclick = () => { if (Net.lan === "client" && appHome()) location.href = appHome(); else showMenu("menuHome"); }));
 /* ----- 🔒 impostazioni: codice segreto ----- */
+$("#btnAch").onclick = () => showAchievements();
 $("#btnLock").onclick = () => { $("#lockCode").value = ""; $("#lockMsg").textContent = UNLOCK ? "🔓 Sbloccato: in gioco ci sono Angelica e Simone Spada. (scrivi «lock» per tornare a Marilena e il Rockettaro)" : ""; showMenu("menuLock"); setTimeout(() => $("#lockCode").focus(), 50); };
 $("#lockOk").onclick = () => {
   const c = $("#lockCode").value.trim().toLowerCase();
@@ -192,7 +193,7 @@ $("#lockCode").onkeydown = (e) => { if (e.key === "Enter") $("#lockOk").onclick(
 $("#goLan").onclick = async () => {
   $("#lanMsg").textContent = Native.ok ? "" : "Il multigiocatore locale funziona solo nell'app (Android / iOS)."; $("#lanMyIp").innerHTML = ""; showMenu("menuLan");
   if (!Native.ok) return; const r = await Native.call("ip");
-  $("#lanMyIp").innerHTML = r && r.ip ? `📱 Il tuo IP: <span id="lanIp">${esc(r.ip)}</span><br><small>Se ospiti, gli altri possono entrare anche <b>senza app</b>: dal browser aprono <b>http://${esc(r.ip)}:${LAN_PORT}</b></small>` : "📵 Non sei collegato a nessuna rete Wi-Fi (o hotspot).";
+  $("#lanMyIp").innerHTML = r && r.ip ? `📱 Il tuo indirizzo: <span id="lanIp">${esc(r.ip)}:${LAN_PORT}</span><br><small>Se ospiti, gli altri possono entrare anche <b>senza app</b>: dal browser aprono <b>http://${esc(r.ip)}:${LAN_PORT}</b></small>` : "📵 Non sei collegato a nessuna rete Wi-Fi (o hotspot).";
 };
 $("#lanAddr").value = localStorage.getItem("sulcis_lanaddr") || "";
 function lanJoin(ip) {
@@ -236,6 +237,14 @@ function renderAvatars() {
 }
 
 let diffSel = localStorage.getItem("sulcis_diff") || "normale";
+let mapSel = localStorage.getItem("sulcis_map") || "normale", bonusSel = localStorage.getItem("sulcis_bonus") !== "0";
+const abilNote = (id) => (ABIL[id] ? ABIL[id] : "🎲 Pedina a caso: l'abilità sarà quella della pedina che esce.");
+function optsHTML(map, bonus, dis) {   // mappa e abilità delle pedine (giocatore singolo e lobby LAN)
+  const lock = !mapUnlocked();
+  return `<div class="prow"><b>🗺️ Mappa</b><span class="botsel"><button data-map="normale" class="${map !== "random" ? "primary" : ""}" ${dis}>Normale</button><button data-map="random" class="${map === "random" ? "primary" : ""}" ${lock || dis ? "disabled" : ""}>${lock ? "🔒 " : "🔀 "}Sputtanata</button></span></div>
+    <p class="muted" style="font-size:.75em;margin:2px 0 6px">${lock ? "🔒 La mappa sputtanata si sblocca vincendo una partita." : map === "random" ? "Ospedali, negozi ed eventi in posti casuali: all'inizio li vedi per un attimo, poi spariscono." : "La mappa di sempre."}</p>
+    <div class="prow"><b>♟️ Pedine</b><span class="botsel"><button data-bonus="1" class="${bonus ? "primary" : ""}" ${dis}>Con bonus</button><button data-bonus="0" class="${!bonus ? "primary" : ""}" ${dis}>Solo estetica</button></span></div>`;
+}
 let botCount = Math.max(1, Math.min(5, +(localStorage.getItem("sulcis_bots") || 3)));
 const BOT_NAMES = ["Bot Efisio", "Bot Tziu Gigi", "Bot Bonaria", "Bot Ignazio", "Bot Peppineddu"];
 function renderSetup() {   // versione mobile: tu contro da 1 a 5 bot
@@ -243,8 +252,12 @@ function renderSetup() {   // versione mobile: tu contro da 1 a 5 bot
   $("#players").innerHTML = `<div class="prow"><span class="dot" style="background:${COLORS[0]}"></span><b>La tua pedina</b><select id="soloPawn">${opts}</select></div>
     <div class="prow"><b>🧠 Difficoltà</b><span class="botsel">${Object.entries(DIFFS).map(([k, v]) => `<button data-diff="${k}" class="${k === diffSel ? "primary" : ""}">${v}</button>`).join("")}</span></div>
     <p class="muted" style="font-size:.75em;margin:2px 0 6px">${{ facile: "I bot tirano numeri bassi e restano indietro.", normale: "Tutto normale.", difficile: "I bot fanno un sacco di numeri alti.", demon: "I bot sono computer: calcolano il tiro perfetto per ogni mossa." }[diffSel]}</p>
+    <p class="muted" style="font-size:.75em;margin:0 0 6px">${bonusSel ? abilNote(myAvatar) : "Le pedine non hanno abilità."}</p>
+    ${optsHTML(mapSel, bonusSel, "")}
     <div class="prow"><b>🤖 Bot avversari</b><span class="botsel">${[1, 2, 3, 4, 5].map((n) => `<button data-bots="${n}" class="${n === botCount ? "primary" : ""}">${n}</button>`).join("")}</span></div>`;
-  $("#soloPawn").onchange = (e) => { myAvatar = e.target.value; localStorage.setItem("sulcis_avatar", myAvatar); };
+  $("#soloPawn").onchange = (e) => { myAvatar = e.target.value; localStorage.setItem("sulcis_avatar", myAvatar); renderSetup(); };
+  $("#players").querySelectorAll("[data-map]").forEach((b) => (b.onclick = () => { mapSel = b.dataset.map; localStorage.setItem("sulcis_map", mapSel); renderSetup(); }));
+  $("#players").querySelectorAll("[data-bonus]").forEach((b) => (b.onclick = () => { bonusSel = b.dataset.bonus === "1"; localStorage.setItem("sulcis_bonus", bonusSel ? "1" : "0"); renderSetup(); }));
   $("#players").querySelectorAll("[data-diff]").forEach((b) => (b.onclick = () => { diffSel = b.dataset.diff; localStorage.setItem("sulcis_diff", diffSel); renderSetup(); }));
   $("#players").querySelectorAll("[data-bots]").forEach((b) => (b.onclick = () => { botCount = +b.dataset.bots; localStorage.setItem("sulcis_bots", botCount); renderSetup(); }));
 }
@@ -253,7 +266,7 @@ $("#start").onclick = () => {
   const meP = { name: myName(), cpu: false, owner: null, pawn: myAvatar === "random" ? (free.pop() || pickOne(PAWNS)).id : myAvatar };
   const bots = BOT_NAMES.slice(0, botCount).map((name) => ({ name, cpu: true, owner: null, pawn: (free.pop() || pickOne(PAWNS)).id }));
   Net.online = false;
-  beginGame({ seed: 1 + Math.floor(Math.random() * 2 ** 31), mode: document.querySelector("input[name=mode]:checked").value, diff: diffSel, players: [meP, ...bots] });
+  beginGame({ seed: 1 + Math.floor(Math.random() * 2 ** 31), mode: document.querySelector("input[name=mode]:checked").value, diff: diffSel, players: [meP, ...bots], opts: { map: mapSel === "random" && mapUnlocked() ? "random" : "normale", bonus: bonusSel } });
 };
 
 /* ----- lobby ----- */
@@ -262,7 +275,14 @@ async function refreshLobbies() {
     const l = await netGet("/api/lobbies");
     $("#lobbyList").innerHTML = l.length ? l.map((x) => `<div class="lobby"><span><b>${esc(x.name)}</b><br><small>👑 ${esc(x.host)} · ${x.n}/${x.max} · ${x.mode === "rapida" ? "⚡ Rapida" : "🎲 Normale"}${x.state === "playing" ? " · in corso" : ""}</small></span>${x.state === "playing" ? `<button data-take="${x.id}">↩ Rientra</button>` : `<button data-join="${x.id}" ${x.n >= x.max ? "disabled" : ""}>Entra</button>`}</div>`).join("") : '<p class="muted">Nessuna lobby: creane una!</p>';
     $("#lobbyList").querySelectorAll("[data-join]").forEach((b) => (b.onclick = () => joinLobby(b.dataset.join)));
-    if (Net.lan === "client" && !Net.autoJoined && localStorage.getItem("sulcis_name")) { const op = l.filter((x) => x.state === "open" && x.n < x.max); if (op.length === 1) { Net.autoJoined = true; joinLobby(op[0].id); } }
+    if (Net.lan === "client" && !Net.autoJoined) {   // chi si collega all'IP dell'host entra direttamente nella sua lobby
+      const op = l.filter((x) => x.state === "open" && x.n < x.max);
+      if (op.length >= 1) {
+        Net.autoJoined = true;
+        if (!localStorage.getItem("sulcis_name")) { const nm = (prompt(`Entri nella lobby di ${op[0].host}.\nCome ti chiami?`, "") || "").trim().slice(0, 14); if (nm) { $("#myName").value = nm; localStorage.setItem("sulcis_name", nm); } }
+        joinLobby(op[0].id);
+      }
+    }
     $("#lobbyList").querySelectorAll("[data-take]").forEach((b) => (b.onclick = () => takeoverLobby(b.dataset.take)));
   } catch (e) { $("#lobbyList").innerHTML = '<p class="muted">Server non raggiungibile.</p>'; }
 }
@@ -317,7 +337,7 @@ function handleEvent(ev) {
   lastEvtAt = Date.now();
   if (ev.type !== "skipvote" && ev.type !== "lobby" && ev.type !== "ready") { const sa = $("#skipAsk"); if (sa) sa.hidden = true; const bs = $("#btnSkip"); if (bs) bs.classList.remove("on"); }   // qualunque azione annulla il voto
   if (ev.type === "lobby") { Net.lobby = ev.lobby; if (!inGame) renderRoom(); }
-  else if (ev.type === "start") beginGame({ seed: ev.seed, mode: ev.mode, players: ev.players });
+  else if (ev.type === "start") beginGame({ seed: ev.seed, mode: ev.mode, players: ev.players, opts: ev.opts });
   else if (ev.type === "act") deliver({ pi: ev.pi, k: ev.k, v: ev.v, t: ev.t, tn: ev.tn });
   else if (ev.type === "turn") {
     const it = { k: "turn", tn: ev.tn, state: ev.state, cur: ev.cur, skip: ev.skip, owners: ev.owners, cpus: ev.cpus, adm: ev.adm }; deliver(it);
@@ -333,7 +353,7 @@ function handleEvent(ev) {
 }
 function renderRoom() {
   const L = Net.lobby, mi = L.players.find((p) => p.cid === Net.cid), host = L.host === Net.cid;
-  $("#lanInfo").hidden = Net.lan !== "host"; if (Net.lan === "host") $("#lanInfo").innerHTML = `📶 Gli altri telefoni (stesso Wi-Fi) vanno su <b>📶 Multigiocatore → Cerca partite</b><br>oppure scrivono l'indirizzo: <span id="lanIp">${esc(Net.lanIp)}</span><br>🌍 Senza app: dal browser aprono <b>http://${esc(Net.lanIp)}:${LAN_PORT}</b><br><small>Tieni l'app aperta: se la chiudi la partita finisce per tutti.</small>`;
+  $("#lanInfo").hidden = Net.lan !== "host"; if (Net.lan === "host") $("#lanInfo").innerHTML = `📶 Gli altri telefoni (stesso Wi-Fi) vanno su <b>📶 Multigiocatore → Cerca partite</b><br>oppure scrivono l'indirizzo della lobby: <span id="lanIp">${esc(Net.lanIp)}:${LAN_PORT}</span><br>🌍 Senza app: lo scrivono nel browser (<b>http://${esc(Net.lanIp)}:${LAN_PORT}</b>) ed entrano direttamente qui.<br><small>Tieni l'app aperta: se la chiudi la partita finisce per tutti.</small>`;
   $("#roomTitle").textContent = `${Net.lan ? "📶" : "🌐"} ${L.name} · codice ${L.id} · ${L.mode === "rapida" ? "⚡ Rapida" : "🎲 Normale"}`;
   $("#roomPlayers").innerHTML = L.players.map((p, i) => {
     const own = p.cid === Net.cid, takenBy = (w) => L.players.some((q, k) => k !== i && q.pawn === w);
@@ -343,6 +363,9 @@ function renderRoom() {
   const sel = $("#roomPlayers").querySelector("[data-pawn]"); if (sel) sel.onchange = () => api("/api/update", { id: L.id, pawn: sel.value });
   $("#roomPlayers").querySelectorAll("[data-rmcpu]").forEach((b) => (b.onclick = () => api("/api/update", { id: L.id, removecpu: +b.dataset.rmcpu })));
   $("#roomHost").hidden = !host; $("#roomMode").value = L.mode;
+  { const o = normOpts(L.opts), box = $("#roomOpts"); box.hidden = !Net.lan; if (Net.lan) { box.innerHTML = optsHTML(o.map, o.bonus, host ? "" : "disabled") + (o.bonus ? `<p class="muted" style="font-size:.75em">${esc(abilNote(mi ? mi.pawn : "random"))}</p>` : "");
+    box.querySelectorAll("[data-map]").forEach((b) => (b.onclick = () => api("/api/update", { id: L.id, opts: { ...o, map: b.dataset.map } })));
+    box.querySelectorAll("[data-bonus]").forEach((b) => (b.onclick = () => api("/api/update", { id: L.id, opts: { ...o, bonus: b.dataset.bonus === "1" } }))); } }
   $("#roomReady").hidden = host; $("#roomReady").textContent = mi && mi.ready ? "⏳ Non pronto" : "✔ Pronto";
   const allReady = L.players.every((p) => p.ready || p.cpu || p.cid === L.host);
   $("#roomStart").disabled = L.players.length < 2 || !allReady; $("#roomAddCpu").disabled = L.players.length >= MAX_PLAYERS;
@@ -453,14 +476,15 @@ async function askCounter(t) { // avviso senza spoiler
   if (use) { log(`🛡️ ${t.name} usa ${azById(t.counter).nome} e si protegge!`); toast(`🛡️ ${t.name} si protegge!`); t.counter = null; redraw(); }
   return use;
 }
-async function damage(t, n, why) { Sfx.hit(); t.hp = Math.max(0, t.hp - n); log(`💥 ${t.name} perde ${n} ❤️ (${why})`); redraw(); if (t.hp <= 0) await kill(t); }
+async function damage(t, n, why) { if (t.glass && n > 0) { t.glass = 0; toast(`🍾 Vetro spesso: ${t.name} non si fa niente!`); log(`🍾 ${t.name} resiste al primo colpo (${why}).`); return; } Sfx.hit(); t.hp = Math.max(0, t.hp - n); log(`💥 ${t.name} perde ${n} ❤️ (${why})`); redraw(); if (t.hp <= 0) await kill(t); }
 async function kill(t) {
   const g = gen, from = t.pos >= CARL0 ? t.carl || 30 : Math.min(t.pos, FINISH);
   t.justDied = true; t.dir = 1; t.back = false; t.carl = null;
   toast(`💀 ${t.name} è morto!`); Sfx.death(); log(`💀 ${t.name} è morto e va all'ospedale.`);
   const h = [...HOSP].reverse().find((x) => x <= from) || HOSP[0];
   await deathRide(t, h); if (g !== gen) return;
-  t.hp = START_HP; t.money = 0; t.skip = 0; t.zone = SQ[h].zone; redraw(); log(`🏥 ${t.name} si risveglia all'ospedale (casella ${h}) con ${START_HP} ❤️ ma senza un euro.`);
+  t.deaths = (t.deaths || 0) + 1; if (t.deaths >= 3) ach(t, "martire");
+  t.hp = START_HP; t.money = abil(t, "carasau") ? Math.floor(t.money / 2) : 0; t.skip = 0; t.zone = SQ[h].zone; redraw(); log(`🏥 ${t.name} si risveglia all'ospedale (casella ${h}) con ${START_HP} ❤️ ma senza un euro.`);
   if (!firstDeath) {   // la prima volta che qualcuno muore lo spieghiamo a tutti
     firstDeath = true;
     await syncModal(t, `<h2>💀 ${esc(t.name)} è morto</h2><p class="help">Quando perdi i tuoi <b>2 ❤️</b> torni al <b>primo ospedale dietro di te</b>, con <b>2 ❤️</b> ma <b>perdi tutti i soldi</b>.</p>`, "Capito", 6000);
@@ -544,8 +568,10 @@ async function zara(caster) {
 async function playCard(p, a, target) {
   await syncStart(900);
   log(`🃏 ${p.name} gioca ${a.nome}${a.bersaglio === "giocatore" ? " su " + target.name : ""}`);
-  switch (a.id) {
-    case "zara": return zara(p);
+  if (a.base === "tonno" || a.id === "tonno") { if (abil(target, "pesce")) { toast(`🐟 ${target.name} è un pesce: ${a.emoji} non gli fa niente!`); log(`🐟 ${target.name} schiva ${a.nome} (sa nuotare).`); await gsleep(Q.fast ? 0 : 1200); return; } }
+  switch (a.base || a.id) {
+    case "gratta": { const ok = sr() < 0.5; if (ok) { const got = addMoney(p, 5); Sfx.coin(); toast(`🎟️ Hai vinto! +${got}€`); log(`🎟️ ${p.name} vince ${got}€ al gratta e vinci.`); } else { toast("🎟️ Niente… ritenta."); log(`🎟️ ${p.name} non vince niente al gratta e vinci.`); } redraw(); await gsleep(Q.fast ? 0 : 1300); return; }
+    case "zara": ach(p, "zara"); return zara(p);
     case "maestrale": { toast(`🌪️ ${a.nome}!`); const b = await askCounter(target); await fxCard("maestrale", p, target, b); if (!b) await damage(target, 1, a.nome); return; }
     case "tonno": { toast(`🐟 ${a.nome}!`); const b = await askCounter(target); await fxCard("tonno", p, target, b); if (!b) await damage(target, 1, a.nome); return; }
     case "furto": { toast(`🕶️ ${a.nome}!`); const b = await askCounter(target); await fxCard("furto", p, target, b); if (!b) { const n = Math.min(4, target.money, MAX_MONEY - p.money); target.money -= n; p.money += n; Sfx.coin(); log(`🕶️ ${p.name} ruba ${n}€ a ${target.name}`); toast(`🕶️ Rubati ${n}€!`); } return; }
@@ -573,23 +599,26 @@ async function playCard(p, a, target) {
   }
 }
 function giveAction(p, a) {
+  if (a.base === "ragno") { if (p.spider) return false; p.spider = true; return true; }
   if (a.tipo === "Passiva") { if (a.id === "pistola") { if (p.gun) return false; p.gun = true; return true; } if (a.id === "pizzo") { if (p.pizzo) return false; p.pizzo = true; return true; } if (a.id === "ragno") { if (p.spider) return false; p.spider = true; return true; } return false; }
   if (a.tipo === "Servizio") return true;
   if (a.tipo === "Contro") { if (p.counter) return false; p.counter = a.id; return true; }
   if (p.hold.length >= MAX_HOLD) return false; p.hold.push(a.id); return true;
 }
-const canTake = (p, a) => a.tipo === "Servizio" ? true : a.tipo === "Passiva" ? !(a.id === "pistola" ? p.gun : a.id === "ragno" ? p.spider : p.pizzo) : a.tipo === "Contro" ? !p.counter : p.hold.length < MAX_HOLD;
+const canTake = (p, a) => a.base === "ragno" ? !p.spider : a.tipo === "Servizio" ? true : a.tipo === "Passiva" ? !(a.id === "pistola" ? p.gun : a.id === "ragno" ? p.spider : p.pizzo) : a.tipo === "Contro" ? !p.counter : p.hold.length < MAX_HOLD;
 const shopStock = (where) => AZ.filter((a) => (a.dove || "") === (where || "")).map((a) => ({ id: a.id, a, n: 1, prezzo: a.prezzo, nome: a.nome, emoji: a.emoji, testo: a.testo }));
 const offer = (id, prezzo) => { const a = azById(id); return { id: id + prezzo, a, n: 1, prezzo, nome: a.nome, emoji: a.emoji, testo: a.testo }; };
 function tonnoOffers() { const a = azById("tonno"); return [{ id: "tonno1", a, n: 1, prezzo: 5, nome: "1 carta Tonno", emoji: "🐟", testo: a.testo }, { id: "tonno2", a, n: 2, prezzo: 8, nome: "2 carte Tonno", emoji: "🐟🐟", testo: "Offerta eccezionale: due tonni a 8€." }]; }
 const offerOk = (p, o) => o.n === 1 ? canTake(p, o.a) : p.hold.length + o.n <= MAX_HOLD;
 function buyOffer(p, o) { if (p.money < o.prezzo || !offerOk(p, o)) return false; for (let k = 0; k < o.n; k++) giveAction(p, o.a); p.money -= o.prezzo; return true; }
 async function shop(p, stock = shopStock(""), title = "🏪 Negozio", ms = 20000) {   // negozio generico (anche Narcao, Tonnara, Bacu Abis): 20 secondi per comprare
+  stock = [...stock, rareOffer(title)].map((o) => ({ ...o, prezzo: priceFor(p, o, title) }));   // ✨ oggetto raro di questa partita; sconti delle pedine
+  const bought = (o) => { if (o.rare) ach(p, "raro"); if (/Narcao|Giba/.test(title)) ach(p, "cliente"); };
   if (p.cpu) {
     for (let i = 0; i < 2; i++) {
       const aff = stock.filter((o) => o.prezzo <= p.money && offerOk(p, o)); if (!aff.length || sr() < 0.25) break;
       const o = (p.hp < START_HP && aff.find((x) => x.id === "medikit")) || (!p.counter && aff.find((x) => x.a.tipo === "Contro")) || pickOne(aff);
-      if (buyOffer(p, o)) { log(`🏪 ${p.name} compra una carta`); toast(`🏪 ${p.name} compra una carta`); Sfx.coin(); redraw(); if (o.act) await o.act(p); await gsleep(1300); }
+      if (buyOffer(p, o)) { bought(o); log(`🏪 ${p.name} compra una carta`); toast(`🏪 ${p.name} compra una carta`); Sfx.coin(); redraw(); if (o.act) await o.act(p); await gsleep(1300); }
     }
     return;
   }
@@ -607,12 +636,12 @@ async function shop(p, stock = shopStock(""), title = "🏪 Negozio", ms = 20000
     const v = a0.v;
     if (v === "exit" || v === undefined) return;
     const o = stock.find((x) => x.id === v);
-    if (o && buyOffer(p, o)) { log(`🏪 ${p.name} compra una carta`); toast(mine(p) ? `🏪 Hai comprato ${o.emoji} ${o.nome}` : `🏪 ${p.name} compra una carta`); Sfx.coin(); redraw(); if (o.act) { await o.act(p); return; } }
+    if (o && buyOffer(p, o)) { bought(o); log(`🏪 ${p.name} compra una carta`); toast(mine(p) ? `🏪 Hai comprato ${o.emoji} ${o.nome}` : `🏪 ${p.name} compra una carta`); Sfx.coin(); redraw(); if (o.act) { await o.act(p); return; } }
   }
 }
 async function cpuPlan(p) {
   for (let i = 0; i < 1 && p.hold.length; i++) {   // come gli umani: una sola carta per turno
-    const rivals = players.filter((q) => q !== p && !q.finished), leader = [...rivals].sort((a, b) => b.pos - a.pos)[0], has = (id) => p.hold.includes(id);
+    const rivals = players.filter((q) => q !== p && !q.finished), leader = [...rivals].sort((a, b) => b.pos - a.pos)[0], baseOf = (h) => (azById(h) && azById(h).base) || h, has = (id) => p.hold.some((h) => baseOf(h) === id);
     let a = null, target = leader;
     if (p.hp < START_HP && has("medikit")) { a = "medikit"; target = p; }
     else if (p.hp < START_HP && has("cassola")) { a = "cassola"; target = p; }
@@ -626,19 +655,20 @@ async function cpuPlan(p) {
     if (!a && has("birra") && !p.beer && sr() < 0.6) { a = "birra"; target = p; }
     if (!a && has("muro") && rivals.some((q) => q.pos < p.pos && p.pos - q.pos <= 8)) { a = "muro"; target = p; }
     if (!a && has("vespa")) { a = "vespa"; target = p; }
+    if (!a && has("gratta")) { a = "gratta"; target = p; }
     if (!a && sr() < 0.55) a = ["sicario", "mafia", "maestrale", "tonno", "furto", "frana"].find(has);
     if (!a) break;
-    p.hold.splice(p.hold.indexOf(a), 1); redraw(); await gsleep(700);
-    await playCard(p, azById(a), target); await gsleep(500);
+    const hid = p.hold.find((h) => baseOf(h) === a); p.hold.splice(p.hold.indexOf(hid), 1); redraw(); await gsleep(700);
+    await playCard(p, azById(hid), target); await gsleep(500);
   }
 }
 
 /* ================= Flusso di gioco ================= */
 function beginGame(cfg) {
   difficulty = cfg.diff || "normale"; gen++; turnSeq = 0; barrier = null; walls = []; firstDeath = false; angCool = 0; Music.hold(false); fxClear(); seedRng(cfg.seed); mode = MODES[cfg.mode] || MODES.normale; gameSeen = new Set(); pending = null; actionQ.length = 0; modalDone = null;
-  players.forEach((p) => scene.remove(p.obj));
+  players.forEach((p) => scene.remove(p.obj)); metaBegin(cfg);
   players = cfg.players.map((p, i) => ({ name: p.name, cpu: p.cpu, owner: p.owner, color: COLORS[i], pos: 1, skip: 0, got: [], hold: [], counter: null, gun: false, pizzo: false, coke: 0, dmax: 0, beer: 0, chips: 0, spider: false, negroni: 0, wind: 0, sameStreak: 0, simoneDone: 0, bike: 0, hp: START_HP, money: START_MONEY, zone: SQ[1].zone, bonusMove: 0, dir: 1, back: false, carl: null, lastRoll: 0, finished: 0, pawn: PAWNS.find((w) => w.id === p.pawn) || PAWNS[0], obj: makePawn(p.pawn, COLORS[i]) }));
-  players.forEach((p) => scene.add(p.obj));
+  players.forEach((p) => scene.add(p.obj)); metaAfterPlayers();
   cur = 0; inGame = true; placePawns(); cam.target.copy(players[0].obj.position); cam.focus = null; cam.dist = FOLLOW_DIST * 1.8;
   $("#setup").hidden = true; $("#modal").hidden = true; $("#game").hidden = false; $("#log").innerHTML = ""; $("#side").classList.remove("open");
   cam.mode = "follow"; cam.goalDist = FOLLOW_DIST; cam.pitch = FOLLOW_PITCH; lastInput = -1e9; cam.yaw = 0; $("#btnLeave").hidden = false; clearDice();
@@ -731,17 +761,17 @@ async function nextTurn(ms = 2000) {   // resta a guardare chi ha finito per 2 s
   turnStart();
 }
 const showSteps = (n) => { const el = $("#stepsLeft"); if (Q.fast || n <= 0) { el.hidden = true; return; } el.innerHTML = `${n}<small>${n === 1 ? "passo" : "passi"}</small>`; el.hidden = false; };
-const addMoney = (p, n) => { const had = p.money; p.money = Math.max(0, Math.min(MAX_MONEY, p.money + n)); return p.money - had; };
+const addMoney = (p, n) => { const had = p.money; p.money = Math.max(0, Math.min(MAX_MONEY, p.money + n)); if (p.money >= MAX_MONEY) ach(p, "ricco"); return p.money - had; };
 const inExile = (p) => p.back && p.pos > WIN1;   // oltre Gonnesa, sulla strada per Cagliari
 async function foulSame(p, n) {   // stesso numero 3 volte di fila: fallo, resti fermo
-  const g = gen; p.lastRoll = 0; p.sameStreak = 0;
+  const g = gen; p.lastRoll = 0; p.sameStreak = 0; ach(p, "pillone");
   log(`🚫 FALLO! ${p.name} ha fatto 3 volte di fila lo stesso numero (${n}): è un pillone e non si muove.`); Sfx.horn(); toast("🚫 FALLO! Sei un pillone!");
   await syncModal(p, `<h2>🚫 FALLO!</h2><p class="help">Hai fatto <b>3 volte di fila lo stesso numero</b>: ${n}.<br><b>Sei un pillone…</b><br>Resti fermo: <b>non ti muovi</b>!</p>`, "Sono un pillone", 3200);
   if (g !== gen) return; redraw(); return nextTurn();
 }
 async function foulSlow(p, startPos) {
   const g = gen, d = inExile(p) ? p.dir || -1 : 1, to = Math.max(1, Math.min(FINISH, startPos + d));   // si sposta di 1 nella direzione di marcia
-  log(`🐌 FALLO! ${p.name} ha fatto più di 20 caselle in un turno: si è spostato solo di 1.`); Sfx.horn(); toast("🐌 FALLO!");
+  ach(p, "lumaca"); log(`🐌 FALLO! ${p.name} ha fatto più di 20 caselle in un turno: si è spostato solo di 1.`); Sfx.horn(); toast("🐌 FALLO!");
   await syncModal(p, `<h2>🐌 FALLO!</h2><p class="help">Più di 20 caselle in un turno?<br><b>Sei una lumaca, non Husein Bolt: torna nella realtà!</b><br>Ti sei spostato solo di 1.</p>`, "Ok, lumaca", 3600);
   if (g !== gen) return; if (!inExile(p)) p.dir = 1; await hop(p, to, 1500, 24); redraw(); return landed(p, 1);
 }
@@ -778,7 +808,8 @@ async function doRoll(p) {
   for (;;) {
     rolls++;
     const r = Array.from({ length: mode.dice }, () => 1 + rnd(8));
-    if (p.cpu && !inExile(p) && !p.carl) botDice(p, r);   /* difficoltà dei bot */ let bonus = rolls === 1 ? p.bonusMove || 0 : 0; if (rolls === 1) p.bonusMove = 0;
+    if (p.cpu && !inExile(p) && !p.carl) botDice(p, r);
+    if (abil(p, "fenicottero")) for (let k = 0; k < r.length; k++) if (r[k] === 1) r[k] = 3;   /* difficoltà dei bot */ let bonus = rolls === 1 ? p.bonusMove || 0 : 0; if (rolls === 1) p.bonusMove = 0;
     if (rolls === 1 && p.chips > 0) { bonus += 2; p.chips--; }
     if (rolls === 1 && p.beer) { p.beer = 0; const ok = sr() < 0.5; bonus += ok ? 5 : -5; log(ok ? `🍺 ${p.name} ha bevuto il giusto: +5!` : `🍺 ${p.name} ha bevuto troppo: −5!`); toast(ok ? "🍺 Hai bevuto il giusto: +5!" : "🍺 Hai bevuto troppo: −5!"); }
     if (rolls === 1 && p.bike > 0) { bonus += 2; p.bike--; }
@@ -798,6 +829,7 @@ async function doRoll(p) {
     }
     d.textContent = r[0]; if (r[1]) d2.textContent = r[1];
     const windNow = rolls === 1 && p.wind; if (windNow) { p.wind = 0; log(`🌬️ Maestrale in poppa: il tiro di ${p.name} vale doppio!`); toast("🌬️ Maestrale in poppa: tiro doppio!"); }
+    if (abil(p, "accendino") && r.includes(8)) { bonus += 2; toast("🔥 Miccia corta: +2!"); }
     const base = r.reduce((a, b) => a + b, 0), tot = Math.max(0, base * (windNow ? 2 : 1) + bonus), dbl = mode.dice === 2 && r[0] === r[1];
     log(`${p.name} tira ${r.join("+")}${bonus ? (bonus > 0 ? " +" : " ") + bonus : ""} = ${tot}`);
     if (rolls === 1 && !p.carl) { p.sameStreak = p.lastRoll === base ? (p.sameStreak || 1) + 1 : 1; if (p.sameStreak >= 3) return foulSame(p, base); }   // 3 volte di fila lo stesso numero: fallo
@@ -888,7 +920,7 @@ function strangerDest(p) {   // Nobody Lives Here Lands: si scappa dal concorren
   if (behind) return behind.pos;
   let n = p.pos; while (n > 1 && SQ[n - 1].zone === z) n--; return Math.max(n, p.pos - 8);   // nessuno dietro: scappi 8 caselle, ma non oltre l'inizio della zona
 }
-async function toCagliari(p, why) {   // oltre Gonnesa (o niente senso dello stile): dritto a Cagliari, poi si torna indietro
+async function toCagliari(p, why) { ach(p, "cagliari");   // oltre Gonnesa (o niente senso dello stile): dritto a Cagliari, poi si torna indietro
   const g = gen; log(why === "style" ? `💩 ${p.name} non è un vero gonnesiano: spedito a Cagliari!` : `🏙️ ${p.name} supera Gonnesa: dritto a Cagliari!`);
   await syncModal(p, why === "style" ? `<h2>💩 Non hai senso dello stile</h2><p class="help">Hai scelto una gonna di merda: <b>non sei un vero gonnesiano</b>.<br>Te ne vai a Cagliari!</p>` : `<h2>🏙️ Hai superato Gonnesa, eh?</h2><p class="help">Beh, noi adoriamo Gonnesa.<br>Se te non ci vuoi stare, <b>te ne vai dritto a fanculo a Cagliari</b>!<br>Poi da lì devi tornare indietro.</p>`, "Mannaggia…", 3800);
   if (g !== gen) return;
@@ -932,11 +964,13 @@ async function landed(p, lastRoll) {
   if (sq.zone === "fake" && sr() < 0.2) { if (p.spider) await spiderSave(); else { await eventCagata(p, n); return nextTurn(); } }
   if (sq.zone === "true" && n < CARL0 && angCool <= 0 && sr() < 0.2) {
     if (p.spider) await spiderSave();
+    else if (abil(p, "nuraghe")) { angCool = 6; log(`🏰 Marilena prova a spostare ${p.name}, ma un nuraghe non si muove.`); toast("🏰 Marilena spinge… ma sei un nuraghe!"); await gsleep(Q.fast ? 0 : 1400); }
     else if (p.pizzo) { angCool = 6; await mafiaSave(p, "angelica"); if (g !== gen) return; }
     else { angCool = 6; await eventAngelica(p); if (g !== gen) return; redraw(); return nextTurn(); }
   }
   if (sq.zone === "mid" && sr() < 0.1) {
     if (p.spider) await spiderSave();
+    else if (abil(p, "pecora")) { log(`🐑 Lo sconosciuto prova ad accoltellare ${p.name}, ma la lana è troppo spessa.`); toast("🐑 Lana spessa: il coltello non passa!"); await gsleep(Q.fast ? 0 : 1400); }
     else if (p.pizzo) { await mafiaSave(p, "hood"); if (g !== gen) return; }
     else if (p.counter) { const c = azById(p.counter); p.counter = null; log(`🛡️ ${p.name} viene salvato da ${c ? c.nome : "uno slot salvezza"}: lo sconosciuto non lo tocca.`); toast(`🛡️ ${c ? c.emoji + " " + c.nome : "Slot salvezza"}: lo sconosciuto non ti tocca!`); await fxShield(p); if (g !== gen) return; redraw(); }
     else { await eventStranger(p, strangerDest(p)); if (g !== gen) return; return nextTurn(); }
@@ -979,6 +1013,7 @@ async function landed(p, lastRoll) {
 }
 async function win(p) {   // arrivo a Gonnesa: si prende il posto e gli altri continuano a giocare finché non arrivano tutti
   const g = gen; Sfx.win(); const place = players.filter((q) => q.finished).length + 1; p.finished = place;
+  if (place === 1) gameWon(p); if (p.money === 0) ach(p, "alverde");
   log(`🏆 ${p.name} arriva a Gonnesa: ${place}º posto!`); toast(`🏆 ${p.name}: ${place}º posto a Gonnesa!`);
   const left = players.filter((q) => !q.finished);
   if (left.length > 1) {
@@ -1018,7 +1053,7 @@ async function tryRejoin() {
 }
 
 Promise.all(["data/cards.json", "data/mappa.json", "data/percorso.json", "data/azioni.json"].map((u) => fetch(u).then((r) => r.json())))
-  .then(async ([d, m, p, az]) => { DATA = d; cards = d.carte; MAP = m; PERC = p; AZ = az; saveColl(); renderSetup(); buildSquares(); initScene(); await tryRejoin();
+  .then(async ([d, m, p, az]) => { DATA = d; cards = d.carte; MAP = m; PERC = p; AZ = az; metaInit(); saveColl(); renderSetup(); buildSquares(); initScene(); await tryRejoin();
     if (Net.lan === "client") { document.querySelectorAll("#createH, #createRow").forEach((e) => (e.hidden = true)); $("#myName").value = localStorage.getItem("sulcis_name") || ""; myAvatar = localStorage.getItem("sulcis_avatar") || myAvatar; showMenu("menuLobbies"); } })
   .catch((e) => { document.body.insertAdjacentHTML("beforeend", "<p style='position:fixed;top:70px;left:20px;z-index:20;background:#400;padding:10px'>Errore: " + e + "</p>"); console.error(e); });
 

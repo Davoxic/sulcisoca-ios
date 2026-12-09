@@ -33,7 +33,7 @@ const LanServer = (() => {
   const pawnIds = () => PAWNS.map((w) => w.id);
   const newId = () => { let i; do { i = Array.from({ length: 4 }, () => "abcdefghjkmnpqrstuvwxyz23456789"[(Math.random() * 31) | 0]).join(""); } while (lobbies[i]); return i; };
   const clone = (o) => JSON.parse(JSON.stringify(o));
-  const snapshot = (lb) => ({ id: lb.id, name: lb.name, mode: lb.mode, host: lb.host, state: lb.state, players: clone(lb.players) });
+  const snapshot = (lb) => ({ id: lb.id, name: lb.name, mode: lb.mode, host: lb.host, state: lb.state, opts: clone(lb.opts || {}), players: clone(lb.players) });
   function wake(lb) {
     const keep = [];
     for (const w of waiters) { if (w.lid === lb.id && (lb.events.length > w.since || lb.closed)) { clearTimeout(w.timer); w.done(); } else keep.push(w); }
@@ -211,6 +211,7 @@ const LanServer = (() => {
       }
       if (lb.host === cid) {
         if (["rapida", "normale"].includes(d.mode)) lb.mode = d.mode;
+        if (d.opts && typeof d.opts === "object") lb.opts = { map: d.opts.map === "random" ? "random" : "normale", bonus: d.opts.bonus !== false };
         if (d.addcpu && lb.players.length < MAXP) { const n = lb.players.filter((q) => q.cpu).length + 1; lb.players.push({ cid: null, name: "CPU " + n, pawn: "random", ready: true, cpu: true }); }
         if ("removecpu" in d) { const k = parseInt(d.removecpu, 10); if (k >= 0 && k < lb.players.length && lb.players[k].cpu) lb.players.splice(k, 1); }
       }
@@ -224,7 +225,7 @@ const LanServer = (() => {
       const free = PW.filter((w) => !lb.players.some((p) => p.pawn === w)).sort(() => Math.random() - 0.5);
       for (const p of lb.players) if (p.pawn === "random") p.pawn = free.pop() || PW[(Math.random() * PW.length) | 0];
       lb.state = "playing"; lb.seed = 1 + Math.floor(Math.random() * (2 ** 31 - 1));
-      push(lb, "start", { seed: lb.seed, mode: lb.mode, players: lb.players.map((p) => ({ name: p.name, pawn: p.pawn, cpu: p.cpu, owner: p.cid })) });
+      push(lb, "start", { seed: lb.seed, mode: lb.mode, opts: lb.opts || { map: "normale", bonus: true }, players: lb.players.map((p) => ({ name: p.name, pawn: p.pawn, cpu: p.cpu, owner: p.cid })) });
       pushTurn(lb, 1, null, 0);
       return R({ ok: true });
     }

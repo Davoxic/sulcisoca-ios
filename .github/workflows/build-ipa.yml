@@ -21,7 +21,7 @@ jobs:
         run: |
           xcodebuild -project SulcisOca.xcodeproj -target SulcisOca -configuration Release -sdk iphoneos \
             SYMROOT="$PWD/build" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
-            CURRENT_PROJECT_VERSION=${{ github.run_number }} build
+            CURRENT_PROJECT_VERSION=${{ github.run_number }} MARKETING_VERSION=1.0.${{ github.run_number }} build
       - name: Impacchetta IPA
         run: |
           mkdir -p Payload

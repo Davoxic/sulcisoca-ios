@@ -267,6 +267,8 @@ final class GameViewController: UIViewController, WKUIDelegate, WKNavigationDele
             }
         case "scan":
             LanHTTP.scan(port: (m["port"] as? Int) ?? 8080) { [weak self] r in self?.callback(id, r) }
+        case "version":
+            callback(id, ["version": (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?", "os": "iOS"])
         case "ip":
             callback(id, ["ip": LanHTTP.localIps().first ?? ""])
         default:

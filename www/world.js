@@ -16,9 +16,11 @@ const PAWNS = [
   { id: "birra", nome: "Bicchiere di birra", emoji: "🍺" }, { id: "bottiglia", nome: "Bottiglia verde", emoji: "🍾" },
   { id: "accendino", nome: "Accendino", emoji: "🔥" }, { id: "carasau", nome: "Pane carasau", emoji: "🫓" },
   { id: "pesce", nome: "Pesce", emoji: "🐟" }, { id: "panino", nome: "Panino", emoji: "🥪" },
+  { id: "pecora", nome: "Pecora sarda", emoji: "🐑" }, { id: "nuraghe", nome: "Nuraghe", emoji: "🏰" },
+  { id: "fenicottero", nome: "Fenicottero", emoji: "🦩" }, { id: "coppola", nome: "Coppola", emoji: "🧢" },
 ];
 let SCL = 1;
-let DATA, cards = [], AZ = [], MAP, PERC, SQ = [], HOSP = [], SHOP = [];
+let DATA, cards = [], AZ = [], MAP, PERC, SQ = [], HOSP = [], SHOP = [], LAY = null;   // LAY: dove stanno ospedali, negozi ed eventi (normale = percorso.json; mappa sputtanata = casuale)
 let collection = new Set(JSON.parse(localStorage.getItem("sulcis_coll") || "[]"));
 let players = [], cur = 0, busy = false, inGame = false, mode = MODES.normale;
 
@@ -36,15 +38,21 @@ function proj(lon, lat) {
 const KIND_COLOR = { blue: 0x2e86de, gray: 0x8c8c8c, green: 0x2fbf4b, yellow: 0xf4d03f, hosp: 0xffffff, heart: 0xffffff, shop: 0xe8903d, goal: 0xff8fd0, start: 0x8c8c8c, carl: 0x48c9b0 };
 const KIND_NAME = { blue: "Casella blu: +2€", gray: "Casella grigia: niente", green: "Casella verde: evento", yellow: "Casella gialla: carta gratis (fermati qui)", hosp: "Ospedale: cuori al massimo", heart: "Ingresso dell'ospedale: +1 ❤️", shop: "Negozio", goal: "Gonnesa: fermati qui e indovina la gonna giusta per vincere", start: "Partenza", carl: "Carloforte" };
 let HOME = 39;   // casella della casa (dove il Rockettaro ti manda)
+function defaultLayout() { return { key: "normale", ospedali: PERC.ospedali, negozi: PERC.negozi, verdi: PERC.verdi, eventi: PERC.eventi || {}, gialle: PERC.gialle, ricche: PERC.ricche || [], tonnaraGialle: PERC.tonnaraGialle }; }
+function squareEmoji(n) {   // emoji della casella (sul tabellone e nell'animazione della mappa sputtanata)
+  const s = SQ[n];
+  return s.event === "vecchio" ? "👴" : { hosp: "🏥", shop: "🏪", yellow: "🎁", goal: n === WIN0 + 1 ? "👗" : "", green: { giba: "💊", mattia: "🎮", pecore: "🐑", pesca: "🎣", negroni: "🍸", simone: "🎸", carloforte: "⛵", ponzu: "🍣", tonnara: "🐟", narcao: "💊", bacu: "🧱", nuxis: "🕷️", scuola: "🏫", renzo: "🍕", rubiu: "🍺", bocca: "🥪" }[s.event] || "❓" }[s.kind] || (s.heart ? "❤️" : "") || (n === FINISH ? "🏙️" : "");
+}
 function buildSquares() {
   const R2 = rng(5), tappe = PERC.tappe;
-  HOME = PERC.casa || 39; HOSP = PERC.ospedali; SHOP = PERC.negozi; SCL = PERC.scala / 150;
-  const G = PERC.verdi, inR = (n, r) => n >= r[0] && n <= r[1];
+  if (!LAY) LAY = defaultLayout();
+  HOME = PERC.casa || 39; HOSP = LAY.ospedali; SHOP = LAY.negozi; SCL = PERC.scala / 150;
+  const G = LAY.verdi, inR = (n, r) => n >= r[0] && n <= r[1];
   SQ = [null];
   const kindOf = (n) => {
     if (n === 1) return ["start", ""];
     if (HOSP.includes(n)) return ["hosp", ""];
-    if (HOSP.includes(n + 1) && !(PERC.eventi && PERC.eventi[n]) && n !== HOME) return ["heart", ""];   // l'ospedale ha 2 caselle bianche attaccate (tranne la casa)
+    if (HOSP.includes(n + 1) && !(LAY.eventi && LAY.eventi[n]) && n !== HOME) return ["heart", ""];   // l'ospedale ha 2 caselle bianche attaccate (tranne la casa)
     if (SHOP.includes(n)) return ["shop", ""];
     if (inR(n, G.carloforte)) return ["green", "carloforte"];
     if (inR(n, G.simone)) return ["green", "simone"];
@@ -58,16 +66,16 @@ function buildSquares() {
     if (G.pecore && inR(n, G.pecore)) return ["green", "pecore"];
     if (G.mattia && inR(n, G.mattia)) return ["green", "mattia"];
     if (G.pesca && inR(n, G.pesca)) return ["green", "pesca"];
-    if (PERC.eventi && ["scuola", "renzo", "rubiu", "bocca"].includes(PERC.eventi[n])) return ["green", PERC.eventi[n]];
+    if (LAY.eventi && ["scuola", "renzo", "rubiu", "bocca"].includes(LAY.eventi[n])) return ["green", LAY.eventi[n]];
     if (n >= WIN0 && n <= WIN1) return ["goal", ""];
     if (n > WIN1) return ["gray", ""];
-    if (PERC.ricche && PERC.ricche.includes(n)) return ["blue", ""];
-    if (PERC.gialle.includes(n)) return ["yellow", ""];
+    if (LAY.ricche && LAY.ricche.includes(n)) return ["blue", ""];
+    if (LAY.gialle.includes(n)) return ["yellow", ""];
     if (PERC.tipiFissi) return ["blue", ""];          // colori fissati in percorso.json (non cambiano se si rinumera)
     if (R2() < 0.5) return ["blue", ""];
     return [R2() < 0.5 ? "yellow" : "blue", ""];      // le (ex) grigie: metà diventano caselle carta (gialle), metà blu
   };
-  const put = (n, x, z, town, zone, label) => { const [kind, ev0] = kindOf(n), event = (PERC.eventi && PERC.eventi[n]) || ev0; SQ[n] = { n, x, z, town, zone, label, kind, event, empty: n > WIN1, heart: HOSP.includes(n + 1), rich: !!(PERC.ricche && PERC.ricche.includes(n)), tonnoOnly: kind === "yellow" && PERC.tonnaraGialle && inR(n, PERC.tonnaraGialle) }; };
+  const put = (n, x, z, town, zone, label) => { const [kind, ev0] = kindOf(n), event = (LAY.eventi && LAY.eventi[n]) || ev0; SQ[n] = { n, x, z, town, zone, label, kind, event, empty: n > WIN1, heart: HOSP.includes(n + 1), rich: !!(LAY.ricche && LAY.ricche.includes(n)), tonnoOnly: kind === "yellow" && LAY.tonnaraGialle && inR(n, LAY.tonnaraGialle) }; };
   for (let i = 0; i < tappe.length; i++) {
     const A = tappe[i], pa = proj(A.lon, A.lat);
     put(A.casella, pa.x, pa.z, !A.minore, A.zona, A.minore ? "" : A.nome);
@@ -191,7 +199,8 @@ function initScene() {
   }
   treeM.count = n; scene.add(treeM);
 
-  buildBoard3D(); resize(); addEventListener("resize", resize); controls($("#cv")); renderer.setAnimationLoop(frame);
+  { const b0 = new Set(scene.children), l0 = new Set(domLabels); buildBoard3D(); rememberBoard(b0, l0); }
+  resize(); addEventListener("resize", resize); controls($("#cv")); renderer.setAnimationLoop(frame);
 }
 
 let EM_NEAR = 30;   // le emoji delle caselle si vedono solo vicino al punto inquadrato (circa 2-3 caselle)
@@ -237,7 +246,7 @@ function buildBoard3D() {
       else { const roof = new T.Mesh(new T.ConeGeometry(1.8, 0.9, 4), LM({ color: 0xb5472b })); roof.position.y = 2.5; roof.rotation.y = Math.PI / 4; b.add(roof); }
       g.add(b);
     }
-    const em = s.event === "vecchio" ? "👴" : { hosp: "🏥", shop: "🏪", yellow: "🎁", goal: n === WIN0 + 1 ? "👗" : "", green: { giba: "💊", mattia: "🎮", pecore: "🐑", pesca: "🎣", negroni: "🍸", simone: "🎸", carloforte: "⛵", ponzu: "🍣", tonnara: "🐟", narcao: "💊", bacu: "🧱", nuxis: "🕷️", scuola: "🏫", renzo: "🍕", rubiu: "🍺", bocca: "🥪" }[s.event] || "❓" }[s.kind] || (s.heart ? "❤️" : "") || (n === FINISH ? "🏙️" : "");
+    const em = n <= FINISH ? squareEmoji(n) : "";
     if (em) addDomLabel(em, new T.Vector3(s.x, LAND_H + 4.6, s.z), "lbl-em", EM_NEAR, null, true);   // emoji delle caselle in HTML: nitide, mai pixelate
     scene.add(g); if (hosp) spritesToDom(g);
   });
@@ -395,6 +404,20 @@ function makePawn(id, color) {
   else if (id === "accendino") { add(new T.BoxGeometry(1.0, 1.9, 0.5), 0xd62828, 0, 1.0); add(new T.BoxGeometry(1.05, 0.45, 0.55), 0xc0c0c8, 0, 2.15); g.userData.flame = add(new T.ConeGeometry(0.38, 1.1, 6), 0xff8a1f, 0, 3.0); add(new T.ConeGeometry(0.18, 0.6, 6), 0xfff29a, 0, 2.85); }
   else if (id === "carasau") { [[1.3, 0.5, 0], [1.15, 0.72, 0.6], [1.0, 0.94, 1.3], [0.85, 1.16, 2.1], [0.7, 1.38, 0.3]].forEach(([r, y, ry]) => add(C(r, r, 0.16, 9), 0xd9a95b + ((y * 20) | 0) * 0x010100, 0, y, 0, 0, ry)); add(C(0.5, 0.5, 1.7, 8), 0xc79443, 0, 2.2, 0, 0, 0, 0); }
   else if (id === "pesce") { add(new T.SphereGeometry(1, 8, 6), 0x6fa8dc, 0, 1.5, 0, 0, 0, 0, [1.5, 0.9, 0.5]); add(new T.ConeGeometry(0.7, 1.0, 4), 0x4f86c0, -1.7, 1.5, 0, 0, 0, -Math.PI / 2); add(new T.ConeGeometry(0.4, 0.7, 3), 0x4f86c0, 0, 2.4, 0); add(new T.SphereGeometry(0.2, 5, 4), 0xffffff, 0.9, 1.7, 0.4); add(new T.SphereGeometry(0.1, 4, 3), 0x000000, 1.0, 1.7, 0.5); }
+  else if (id === "pecora") {   // pecora sarda: corpo di lana a batuffoli, muso nero, zampe nere
+    [[0, 1.5, 0, 1.0], [0.6, 1.6, 0.35, 0.7], [-0.6, 1.6, -0.3, 0.7], [0.5, 1.5, -0.45, 0.65], [-0.5, 1.45, 0.45, 0.65], [0, 2.1, 0, 0.7]].forEach(([x, y, z, r]) => add(new T.SphereGeometry(r, 7, 5), 0xf4f1e8, x, y, z));
+    add(new T.BoxGeometry(0.55, 0.65, 0.6), 0x1d1d1d, 1.25, 1.75, 0); [-0.22, 0.22].forEach((z) => add(new T.BoxGeometry(0.15, 0.3, 0.25), 0x1d1d1d, 1.15, 2.15, z * 2.2));
+    [[0.5, 0.35], [0.5, -0.35], [-0.5, 0.35], [-0.5, -0.35]].forEach(([x, z]) => add(C(0.12, 0.12, 0.8, 6), 0x1d1d1d, x, 0.6, z)); }
+  else if (id === "nuraghe") {   // nuraghe: torre tronco-conica di pietra con ingresso
+    add(C(0.85, 1.3, 2.6, 10), 0xa89a82, 0, 1.55); add(C(1.0, 0.9, 0.3, 10), 0x948670, 0, 2.95); add(new T.BoxGeometry(0.45, 0.8, 0.3), 0x3a3128, 0, 0.75, 1.15);
+    for (let i = 0; i < 5; i++) add(new T.BoxGeometry(0.5, 0.18, 0.12), 0x8a7d68, Math.cos(i * 1.25) * 1.05, 1.0 + (i % 3) * 0.6, Math.sin(i * 1.25) * 1.05, 0, -i * 1.25); }
+  else if (id === "fenicottero") {   // fenicottero rosa degli stagni di Sant'Antioco: su una zampa sola
+    add(new T.SphereGeometry(0.75, 8, 6), 0xf48fb1, 0, 2.0, 0, 0, 0, 0, [1.4, 0.8, 0.8]); add(C(0.08, 0.08, 1.6, 6), 0xec6f9a, 0, 0.9, 0);
+    add(C(0.12, 0.15, 1.5, 6), 0xf48fb1, 0.8, 2.8, 0, 0, 0, -0.5); add(new T.SphereGeometry(0.3, 6, 5), 0xf48fb1, 1.15, 3.55, 0);
+    add(new T.ConeGeometry(0.13, 0.5, 5), 0x222222, 1.45, 3.4, 0, 0, 0, -2.2); add(new T.ConeGeometry(0.4, 0.8, 4), 0xd9577f, -1.05, 2.1, 0, 0, 0, Math.PI / 2); }
+  else if (id === "coppola") {   // coppola sarda di velluto su un ceppo
+    add(C(0.9, 1.0, 1.4, 10), 0x6b4a32, 0, 0.75); add(C(1.15, 1.15, 0.55, 12), 0x3c3f44, 0, 1.75); add(new T.BoxGeometry(1.2, 0.1, 0.9), 0x2f3236, 0, 1.55, 1.0);
+    add(C(0.18, 0.18, 0.12, 6), 0x2f3236, 0, 2.08); }
   else { add(new T.SphereGeometry(1.1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xd9a05b, 0, 0.45, 0, 0, 0, 0, [1, 0.6, 1]); add(C(1.15, 1.15, 0.12, 8), 0x4fae3a, 0, 0.75); add(C(1.0, 1.0, 0.3, 8), 0x6b3a1e, 0, 1.0); add(new T.BoxGeometry(2.0, 0.08, 2.0), 0xf2c744, 0, 1.2, 0, 0, 0.7, 0); add(new T.SphereGeometry(1.1, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0xe0a95f, 0, 1.25, 0, 0, 0, 0, [1, 0.85, 1]); }
   if (id === "birra") { for (let i = 0; i < 5; i++) add(new T.SphereGeometry(0.22, 6, 4), 0xfffbe8, Math.cos(i * 1.3) * 0.5, 2.5, Math.sin(i * 1.3) * 0.5); add(C(0.82, 0.82, 0.08), 0xffffff, 0, 0.2); }   // schiuma e fondo del boccale
   else if (id === "bottiglia") { add(C(0.63, 0.63, 0.25), 0xb01e1e, 0, 1.35); }                       // fascetta rossa dell'etichetta

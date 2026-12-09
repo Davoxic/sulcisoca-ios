@@ -105,7 +105,7 @@ let MATTIA = null, PAOLO_DOOR = null, PONZU_BLD = null, TUNA_BLD = null, NUXIS_H
 function buildExtras() {
   const add = (obj, pos, yaw) => { obj.position.copy(pos); obj.rotation.y = yaw; scene.add(obj); spritesToDom(obj); return obj; };
   // porto di Calasetta (verso Carloforte) e porto di Carloforte (verso Calasetta)
-  const cal = SQ[30], c1 = SQ[CARL0], c2 = SQ[CARL0 + 1];
+  const cal = SQ[LAY.verdi.carloforte[1]], c1 = SQ[CARL0], c2 = SQ[CARL0 + 1];
   const toC = V3(c1.x - cal.x, 0, c1.z - cal.z).normalize(), pCal = V3(cal.x + toC.x * 9, LAND_H - 0.2, cal.z + toC.z * 9);
   add(makePort(), pCal, Math.atan2(-toC.z, toC.x) + Math.PI / 2);
   const mc = V3((c1.x + c2.x) / 2 - toC.x * 8, LAND_H - 0.2, (c1.z + c2.z) / 2 - toC.z * 8);
@@ -118,18 +118,18 @@ function buildExtras() {
   // casa della casella 39 (dove il Rockettaro ti manda a casa)
   const h39 = sideOf(HOME, -13); add(makeHouse39(), h39, yawTo(h39, SQ[HOME]));
   // Sant'Antioco: liceo, pizzeria, burrificio, Boccadillos
-  { const evN = (ev) => +Object.keys(PERC.eventi || {}).find((k) => PERC.eventi[k] === ev);
+  { const evN = (ev) => +Object.keys(LAY.eventi || {}).find((k) => LAY.eventi[k] === ev);
     [["scuola", makeLiceo, 11], ["bocca", () => makeShopBld("🥪 IL BOCCADILLOS", 0xffe08a, 0xc62828, false), -11], ["renzo", () => makeShopBld("🍕 PIZZERIA RENZO E RITA", 0xf3d9b1, 0x2e7d32, true), -11], ["rubiu", () => makeShopBld("🧈 RUBIU BURRIFICIO", 0xfff3d6, 0x1f5fa8, false), 11]]
       .forEach(([ev, mk, side]) => { const n = evN(ev); if (!n || !SQ[n]) return; const pos = sideOf(n, side); add(mk(), pos, yawTo(pos, SQ[n])); }); }
   // Mattia: sempre lì alla sua casella, col telefono in mano, che aspetta qualcuno con cui giocare a Roblox
-  if (PERC.verdi.mattia) { const n = PERC.verdi.mattia[0], pos = sideOf(n, 4.5); MATTIA = makeMattia(); MATTIA.scale.setScalar(0.5); add(MATTIA, pos, yawTo(pos, SQ[n])); MATTIA.userData.home = pos.clone(); MATTIA.userData.arms[1].rotation.x = -1.1; }
+  if (LAY.verdi.mattia) { const n = LAY.verdi.mattia[0], pos = sideOf(n, 4.5); MATTIA = makeMattia(); MATTIA.scale.setScalar(0.5); add(MATTIA, pos, yawTo(pos, SQ[n])); MATTIA.userData.home = pos.clone(); MATTIA.userData.arms[1].rotation.x = -1.1; }
   // Ponzu Sushi: sempre visibile accanto alle caselle verdi di Santadi
-  { const n = PERC.verdi.ponzu ? Math.round((PERC.verdi.ponzu[0] + PERC.verdi.ponzu[1]) / 2) : 86, pos = sideOf(n, 18); PONZU_BLD = add(makePonzu(), pos, 0); PONZU_BLD.rotation.y = Math.atan2(-roadDir(n).sx, -roadDir(n).sz); }
+  { const n = LAY.verdi.ponzu ? Math.round((LAY.verdi.ponzu[0] + LAY.verdi.ponzu[1]) / 2) : 86, pos = sideOf(n, 18); PONZU_BLD = add(makePonzu(), pos, 0); PONZU_BLD.rotation.y = Math.atan2(-roadDir(n).sx, -roadDir(n).sz); }
   // bottega del tonno (Tonnara) e tana del principe di Nuxis: sempre visibili
-  { const n = Math.round((PERC.verdi.tonnara[0] + PERC.verdi.tonnara[1]) / 2), pos = sideOf(n, 8); TUNA_BLD = add(makeTunaStall(), pos, yawTo(pos, SQ[n])); }
-  if (PERC.verdi.nuxis) { const n = Math.round((PERC.verdi.nuxis[0] + PERC.verdi.nuxis[1]) / 2), pos = sideOf(n, -10); NUXIS_HOME = pos; add(makeWebNest(), pos, yawTo(pos, SQ[n])); }
+  { const n = Math.round((LAY.verdi.tonnara[0] + LAY.verdi.tonnara[1]) / 2), pos = sideOf(n, 8); TUNA_BLD = add(makeTunaStall(), pos, yawTo(pos, SQ[n])); }
+  if (LAY.verdi.nuxis) { const n = Math.round((LAY.verdi.nuxis[0] + LAY.verdi.nuxis[1]) / 2), pos = sideOf(n, -10); NUXIS_HOME = pos; add(makeWebNest(), pos, yawTo(pos, SQ[n])); }
   // castello minerario a Bacu Abis
-  const pt = sideOf(Math.round((PERC.verdi.bacu[0] + PERC.verdi.bacu[1]) / 2), -14); const pit = add(makePithead(), pt, 0); floatersPit.push(pit);
+  const pt = sideOf(Math.round((LAY.verdi.bacu[0] + LAY.verdi.bacu[1]) / 2), -14); const pit = add(makePithead(), pt, 0); floatersPit.push(pit);
 }
 const floatersPit = [];
 
@@ -448,7 +448,7 @@ function makeSheep() {
 }
 const makePastore = () => makeHuman({ skin: 0xc98f6a, shoe: 0x3a2a1a, pants: 0x4a3a2a, top: 0x6b5a3a, mouth: 0x6a3b2b,
   hair: (head) => { box(1.5, 0.15, 1.5, 0, 0.7, 0, 0x3a2a1a, head); box(1, 0.4, 1, 0, 0.9, 0, 0x3a2a1a, head); } });
-async function eventPecore(p) {
+async function eventPecore(p) { ach(p, "pecore");
   const g0 = gen, pi = players.indexOf(p), spot = p.obj.position.clone(), d = roadDir(p.pos), V = V3;
   log(`🐑 Un gregge di pecore blocca la strada a ${p.name}, a Giba.`); toast("🐑 Un gregge di pecore attraversa la strada!");
   const flock = [], N = 7;
@@ -541,7 +541,7 @@ async function eventMattia(p) {   // Mattia ti ferma: dado da 8, con più di 4 (
   else { p.skip = Math.max(p.skip, 1); log(`🎲 ${p.name} fa ${r}: costretto a giocare a Roblox con Mattia, salta un turno.`); toast(`🎲 ${r}: giochi a Roblox con Mattia… salti un turno`); Sfx.chime(); await tween(1400, (t) => { kid.position.y = LAND_H + Math.abs(Math.sin(t * 20)) * 0.8; }); }
   redraw();
   faceTo(kid, dest, home); await tween(700, (t) => { kid.position.lerpVectors(dest, home, t); kid.position.y = LAND_H + Math.abs(Math.sin(t * 30)) * 0.4; swingLegs(kid.userData.legs, t, 0.8); });
-  swingLegs(kid.userData.legs, 0, 0); kid.position.copy(home); kid.userData.arms[1].rotation.x = -1.1; if (MATTIA) faceTo(kid, home, SQ[PERC.verdi.mattia[0]]); else scene.remove(kid); camBack();
+  swingLegs(kid.userData.legs, 0, 0); kid.position.copy(home); kid.userData.arms[1].rotation.x = -1.1; if (MATTIA) faceTo(kid, home, SQ[LAY.verdi.mattia[0]]); else scene.remove(kid); camBack();
   return won;
 }
 
