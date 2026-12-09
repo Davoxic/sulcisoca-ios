@@ -5,7 +5,7 @@
    (casualità condivisa) e ogni decisione umana passa da ask()/submit(). */
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const Net = { online: false, lan: location.protocol === "http:" && /[?&]lan=1/.test(location.search) ? "client" : null, lobby: null, since: 0, token: 0, cid: (() => { let c = sessionStorage.getItem("cid"); if (!c) { c = Math.random().toString(36).slice(2, 10); sessionStorage.setItem("cid", c); } return c; })() };
+const Net = { online: false, lan: location.protocol === "http:" && (/[?&]lan=1/.test(location.search) || location.port === String(LAN_PORT)) ? "client" : null, lobby: null, since: 0, token: 0, cid: (() => { let c = sessionStorage.getItem("cid"); if (!c) { c = Math.random().toString(36).slice(2, 10); sessionStorage.setItem("cid", c); } return c; })() };
 let gen = 0;                                   // cambia a ogni partita: i vecchi flussi si fermano
 const gsleep = (ms) => { const g = gen; return new Promise((res) => setTimeout(() => { if (g === gen) res(); }, Q.fast ? 0 : ms)); };
 async function api(path, body) {
@@ -189,7 +189,11 @@ $("#lockOk").onclick = () => {
 };
 $("#lockCode").onkeydown = (e) => { if (e.key === "Enter") $("#lockOk").onclick(); };
 /* ----- 📶 multigiocatore locale ----- */
-$("#goLan").onclick = () => { $("#lanMsg").textContent = Native.ok ? "" : "Il multigiocatore locale funziona solo nell'app (Android / iOS)."; showMenu("menuLan"); };
+$("#goLan").onclick = async () => {
+  $("#lanMsg").textContent = Native.ok ? "" : "Il multigiocatore locale funziona solo nell'app (Android / iOS)."; $("#lanMyIp").innerHTML = ""; showMenu("menuLan");
+  if (!Native.ok) return; const r = await Native.call("ip");
+  $("#lanMyIp").innerHTML = r && r.ip ? `📱 Il tuo IP: <span id="lanIp">${esc(r.ip)}</span><br><small>Se ospiti, gli altri possono entrare anche <b>senza app</b>: dal browser aprono <b>http://${esc(r.ip)}:${LAN_PORT}</b></small>` : "📵 Non sei collegato a nessuna rete Wi-Fi (o hotspot).";
+};
 $("#lanAddr").value = localStorage.getItem("sulcis_lanaddr") || "";
 function lanJoin(ip) {
   ip = String(ip || "").trim().replace(/^https?:\/\//, "").replace(/\/.*$/, ""); if (!ip) { $("#lanMsg").textContent = "Scrivi l'indirizzo dell'host (lo vede sul suo schermo)."; return; }
@@ -258,7 +262,7 @@ async function refreshLobbies() {
     const l = await netGet("/api/lobbies");
     $("#lobbyList").innerHTML = l.length ? l.map((x) => `<div class="lobby"><span><b>${esc(x.name)}</b><br><small>👑 ${esc(x.host)} · ${x.n}/${x.max} · ${x.mode === "rapida" ? "⚡ Rapida" : "🎲 Normale"}${x.state === "playing" ? " · in corso" : ""}</small></span>${x.state === "playing" ? `<button data-take="${x.id}">↩ Rientra</button>` : `<button data-join="${x.id}" ${x.n >= x.max ? "disabled" : ""}>Entra</button>`}</div>`).join("") : '<p class="muted">Nessuna lobby: creane una!</p>';
     $("#lobbyList").querySelectorAll("[data-join]").forEach((b) => (b.onclick = () => joinLobby(b.dataset.join)));
-    if (Net.lan === "client" && !Net.autoJoined) { const op = l.filter((x) => x.state === "open" && x.n < x.max); if (op.length === 1) { Net.autoJoined = true; joinLobby(op[0].id); } }
+    if (Net.lan === "client" && !Net.autoJoined && localStorage.getItem("sulcis_name")) { const op = l.filter((x) => x.state === "open" && x.n < x.max); if (op.length === 1) { Net.autoJoined = true; joinLobby(op[0].id); } }
     $("#lobbyList").querySelectorAll("[data-take]").forEach((b) => (b.onclick = () => takeoverLobby(b.dataset.take)));
   } catch (e) { $("#lobbyList").innerHTML = '<p class="muted">Server non raggiungibile.</p>'; }
 }
@@ -329,7 +333,7 @@ function handleEvent(ev) {
 }
 function renderRoom() {
   const L = Net.lobby, mi = L.players.find((p) => p.cid === Net.cid), host = L.host === Net.cid;
-  $("#lanInfo").hidden = Net.lan !== "host"; if (Net.lan === "host") $("#lanInfo").innerHTML = `📶 Gli altri telefoni (stesso Wi-Fi) vanno su <b>📶 Multigiocatore → Cerca partite</b><br>oppure scrivono l'indirizzo: <span id="lanIp">${esc(Net.lanIp)}</span><br><small>Tieni l'app aperta: se la chiudi la partita finisce per tutti.</small>`;
+  $("#lanInfo").hidden = Net.lan !== "host"; if (Net.lan === "host") $("#lanInfo").innerHTML = `📶 Gli altri telefoni (stesso Wi-Fi) vanno su <b>📶 Multigiocatore → Cerca partite</b><br>oppure scrivono l'indirizzo: <span id="lanIp">${esc(Net.lanIp)}</span><br>🌍 Senza app: dal browser aprono <b>http://${esc(Net.lanIp)}:${LAN_PORT}</b><br><small>Tieni l'app aperta: se la chiudi la partita finisce per tutti.</small>`;
   $("#roomTitle").textContent = `${Net.lan ? "📶" : "🌐"} ${L.name} · codice ${L.id} · ${L.mode === "rapida" ? "⚡ Rapida" : "🎲 Normale"}`;
   $("#roomPlayers").innerHTML = L.players.map((p, i) => {
     const own = p.cid === Net.cid, takenBy = (w) => L.players.some((q, k) => k !== i && q.pawn === w);

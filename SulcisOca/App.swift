@@ -261,12 +261,12 @@ final class GameViewController: UIViewController, WKUIDelegate, WKNavigationDele
         case "lanStop":
             lan.stop(); callback(id, ["ok": true])
         case "lanStart":
-            lan.start(port: UInt16((m["port"] as? Int) ?? 15090)) { [weak self] err in
+            lan.start(port: UInt16((m["port"] as? Int) ?? 8080)) { [weak self] err in
                 if let e = err { self?.callback(id, ["error": "porta occupata o rete non disponibile (\(e))"]) }
                 else { self?.callback(id, ["ip": LanHTTP.localIps().first ?? "(nessuna rete Wi-Fi)"]) }
             }
         case "scan":
-            LanHTTP.scan(port: (m["port"] as? Int) ?? 15090) { [weak self] r in self?.callback(id, r) }
+            LanHTTP.scan(port: (m["port"] as? Int) ?? 8080) { [weak self] r in self?.callback(id, r) }
         case "ip":
             callback(id, ["ip": LanHTTP.localIps().first ?? ""])
         default:

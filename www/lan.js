@@ -1,6 +1,6 @@
 "use strict";
 /* ===== Multigiocatore locale (LAN) =====
-   Un telefono fa da "host": l'app apre un piccolo server HTTP (porta 15090) che serve il gioco agli altri
+   Un telefono fa da "host": l'app apre un piccolo server HTTP (porta 8080) che serve il gioco agli altri
    dispositivi della stessa rete Wi-Fi. La logica del server (lobby, turni, azioni: la stessa del server del PC)
    gira qui, in JavaScript, nella pagina dell'host; la parte nativa (Android/iOS) si limita a ricevere le
    richieste HTTP e a passarle a LanServer.req(), poi rimanda indietro la risposta.
@@ -25,7 +25,7 @@ const Native = (() => {
   };
 })();
 
-const LAN_PORT = 15090;
+const LAN_PORT = 8080;   // gli altri (anche senza app) aprono http://IP-dell-host:8080
 const LanServer = (() => {
   const STALE = 20, WATCHDOG = 60, SKIP_CD = 90, MAXP = 6;
   let lobbies = {}, seen = {}, waiters = [], janitor = null;
