@@ -240,7 +240,7 @@ let diffSel = localStorage.getItem("sulcis_diff") || "normale";
 let mapSel = localStorage.getItem("sulcis_map") || "normale", bonusSel = localStorage.getItem("sulcis_bonus") !== "0";
 const abilNote = (id) => (ABIL[id] ? ABIL[id] : "🎲 Pedina a caso: l'abilità sarà quella della pedina che esce.");
 function optsHTML(map, bonus, dis) {   // mappa e abilità delle pedine (giocatore singolo e lobby LAN)
-  const lock = !mapUnlocked();
+  const lock = !mapUnlocked() && !dis;   // chi non è host vede solo la scelta dell'host
   return `<div class="prow"><b>🗺️ Mappa</b><span class="botsel"><button data-map="normale" class="${map !== "random" ? "primary" : ""}" ${dis}>Normale</button><button data-map="random" class="${map === "random" ? "primary" : ""}" ${lock || dis ? "disabled" : ""}>${lock ? "🔒 " : "🔀 "}Sputtanata</button></span></div>
     <p class="muted" style="font-size:.75em;margin:2px 0 6px">${lock ? "🔒 La mappa sputtanata si sblocca vincendo una partita." : map === "random" ? "Ospedali, negozi ed eventi in posti casuali: all'inizio li vedi per un attimo, poi spariscono." : "La mappa di sempre."}</p>
     <div class="prow"><b>♟️ Pedine</b><span class="botsel"><button data-bonus="1" class="${bonus ? "primary" : ""}" ${dis}>Con bonus</button><button data-bonus="0" class="${!bonus ? "primary" : ""}" ${dis}>Solo estetica</button></span></div>`;
