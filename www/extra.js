@@ -450,7 +450,7 @@ const makePastore = () => makeHuman({ skin: 0xc98f6a, shoe: 0x3a2a1a, pants: 0x4
   hair: (head) => { box(1.5, 0.15, 1.5, 0, 0.7, 0, 0x3a2a1a, head); box(1, 0.4, 1, 0, 0.9, 0, 0x3a2a1a, head); } });
 async function eventPecore(p) { ach(p, "pecore");
   const g0 = gen, pi = players.indexOf(p), spot = p.obj.position.clone(), d = roadDir(p.pos), V = V3;
-  log(`🐑 Un gregge di pecore blocca la strada a ${p.name}, a Giba.`); toast("🐑 Un gregge di pecore attraversa la strada!");
+  log(`🐑 Un gregge di pecore blocca la strada a ${p.name}${GAME_OPTS.map === "random" ? "" : ", a Giba"}.`); toast("🐑 Un gregge di pecore attraversa la strada!");
   const flock = [], N = 7;
   for (let i = 0; i < N; i++) { const s = makeSheep(); s.scale.setScalar(0.75); const off = (i - N / 2) * 2.2; s.userData.a = V(spot.x + d.sx * (18 + i * 2.5) + d.fx * off * 0.6, LAND_H, spot.z + d.sz * (18 + i * 2.5) + d.fz * off * 0.6); s.userData.b = V(spot.x - d.sx * (6 + i * 2.5) + d.fx * off * 0.6, LAND_H, spot.z - d.sz * (6 + i * 2.5) + d.fz * off * 0.6); flock.push(s); }
   const past = makePastore(); past.scale.setScalar(0.72); const pa = V(spot.x + d.sx * 34, LAND_H, spot.z + d.sz * 34), pb = V(spot.x + d.sx * 7 + d.fx * 3, LAND_H, spot.z + d.sz * 7 + d.fz * 3);
@@ -464,7 +464,7 @@ async function eventPecore(p) { ach(p, "pecore");
   else if (p.cpu) { await gsleep(Q.fast ? 0 : 1500); pay = true; }
   else {
     const w = ask(pi, "choice", { k: "choice", v: "n" }); let a;
-    if (mine(p)) a = await ownerPrompt(w, "choice", `<h2>🐑 Gregge di pecore</h2><p class="help">Un gregge ti blocca la strada a Giba.<br>Il pastore: «Dammi <b>1€</b> e le sposto subito.»<br>Altrimenti aspetti che passino e <b>salti il prossimo turno</b>.</p><div class="pick"><button class="primary" data-v="y">💶 Pago 1€</button><button data-v="n">⏳ Aspetto</button></div>`, "", 30000, (v) => (v === "y" ? "y" : "n"));
+    if (mine(p)) a = await ownerPrompt(w, "choice", `<h2>🐑 Gregge di pecore</h2><p class="help">Un gregge ti blocca la strada${GAME_OPTS.map === "random" ? "" : " a Giba"}.<br>Il pastore: «Dammi <b>1€</b> e le sposto subito.»<br>Altrimenti aspetti che passino e <b>salti il prossimo turno</b>.</p><div class="pick"><button class="primary" data-v="y">💶 Pago 1€</button><button data-v="n">⏳ Aspetto</button></div>`, "", 30000, (v) => (v === "y" ? "y" : "n"));
     else { toast(`🐑 ${p.name} sta trattando col pastore…`); a = await w; }
     pay = a.v === "y";
   }
